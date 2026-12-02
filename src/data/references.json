@@ -1,0 +1,277 @@
+[
+  {
+    "id": "seals-static-gaskets",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 3, Revision G)",
+    "chapter": "Chapter 3: Seals and Gaskets",
+    "section": "Section 3.2.3 (Equation 3-7)",
+    "equationLatex": "\\lambda_{SE} = \\lambda_{SE,B} \\cdot C_P \\cdot C_Q \\cdot C_{DL} \\cdot C_H \\cdot C_F \\cdot C_V \\cdot C_T \\cdot C_N, \\quad \\lambda_{SE,B} = 2.4 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Mating surfaces have no relative motion (or limited semi-static motion from pressure/thermal cycling, though semi-static contact stress is an order of magnitude lower).",
+      "Normalized to historical field failure data from the Navy Maintenance and Material Management (3-M) system.",
+      "Failure is defined as actual laminar leakage rate Qa reaching the allowable leakage threshold Qf.",
+      "Seal deformation under clamping is almost entirely elastic; rubber Meyer hardness M is treated as equivalent to Young's modulus Mp.",
+      "Fluid/seal chemical compatibility, adequate fastener spacing, thermal expansion matching, and protection from sharp gland edges during installation are reflected in the base failure rate."
+    ],
+    "limits": [
+      "Pressure differential P_S = P_1 - P_2 plotted for 0 to 10,000 lbs/in^2 (C_P = 0.25 for P_S <= 1500 lbs/in^2).",
+      "Allowable leakage Q_f plotted for 0.01 to 0.15 in^3/min (piecewise at Q_f = 0.03 in^3/min).",
+      "Circular seal inner diameter D_SL plotted for 0.5 to 10.0 in; flat gasket ratio L/w plotted for 2.0 to 24.0.",
+      "Hardness-to-contact-stress ratio M/C plotted for 0.2 to 1.4; metal-to-metal mating requires seating stress 2-3x yield strength of softer material.",
+      "Static surface finish f plotted for 5 to 125 microinches RMS (C_f = 0.25 for f <= 15 microinches).",
+      "Temperature difference (T_R - T_O) plotted for -50 to +60 deg F (C_T = 0.21 for T_R - T_O > 40 deg F; Table 3-5 lists T_R from 160 to 500 deg F).",
+      "Table 3-3 fluid viscosity factor C_nu covers -50 to 350 deg F; [VERIFY] MIL-H-83282 values at 300/350 deg F (0.6114, 0.7766) appear anomalous; [VERIFY] C_N = (C_o/C_10)^3 * FR * N_10 evaluates to 0 if flow rate FR = 0."
+    ]
+  },
+  {
+    "id": "seals-dynamic",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 3, Revision G)",
+    "chapter": "Chapter 3: Seals and Gaskets",
+    "section": "Section 3.3.3 (Equation 3-14)",
+    "equationLatex": "\\lambda_{SE} = \\lambda_{SE,B} \\cdot C_P \\cdot C_Q \\cdot C_{DL} \\cdot C_H \\cdot C_F \\cdot C_V \\cdot C_T \\cdot C_N \\cdot C_{PV}, \\quad \\lambda_{SE,B} = 22.8 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Covers reciprocating, rotary, and oscillating dynamic seals controlling fluid leakage where relative motion exists between mating surfaces.",
+      "Lubrication of the sliding seal interface is maintained by the sealed fluid (or felt ring/wiper arrangement for reciprocating rods).",
+      "For seal movement >= 800 rpm or >= 600 ft/min, pressure, size, and hardness/contact-stress factors default to unity (C_P = C_DL = C_H = 1.0) and pressure-velocity ratio C_PV = PV_OP / PV_DS applies.",
+      "For seal movement < 800 rpm and < 600 ft/min, C_PV = 1.0 and static-style C_P, C_DL (Fig. 3.12 circular), and C_H factors apply."
+    ],
+    "limits": [
+      "O-rings are not generally used as primary dynamic seals for rotary velocities exceeding 800 rpm and/or surface speeds exceeding 600 ft/min (limited to short strokes and moderate pressures).",
+      "Dynamic surface finish f plotted for 0 to 100 microinches RMS (C_f = 1.00 for f <= 10 microinches; optimal gland finish 10-20 microinches; < 8 microinches increases frictional drag).",
+      "[VERIFY] Section 3.3.3.3 states C_PV applies above 5 in/sec (25 ft/min) with manufacturer design PV, conflicting with the 800 rpm / 600 ft/min (120 in/sec) threshold in the variable list.",
+      "[VERIFY] Page 3-21 second PV formula retains (pi*d/12) when V is stated in ft/min, which is unit-inconsistent.",
+      "Shares Q_f, C_nu (Table 3-3), C_T (Eq. 3-11 / Table 3-5), and C_N (Table 3-4) ranges and [VERIFY] flags with Section 3.2.3."
+    ]
+  },
+  {
+    "id": "seals-mechanical",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 3, Revision G)",
+    "chapter": "Chapter 3: Seals and Gaskets",
+    "section": "Section 3.4.2 (Equation 3-16)",
+    "equationLatex": "\\lambda_{SE} = \\lambda_{SE,B} \\cdot C_Q \\cdot C_F \\cdot C_V \\cdot C_T \\cdot C_N \\cdot C_{PV}, \\quad \\lambda_{SE,B} = 22.8 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Applies to rotary mechanical face seals rotating in contact with fluid above 800 rpm or sliding contact speed exceeding 600 ft/min.",
+      "Explicitly assumes a balanced seal design (effective face contact pressure is always less than fluid pressure; k = 0.4 in Eq. 3-13).",
+      "A thin liquid film is maintained between lapped flat primary and mating rings, with spring preload holding faces closed at shutdown.",
+      "Failure is defined as an inoperative seal (excessive leakage) occurring before normal wear-out of the sacrificial carbon face."
+    ],
+    "limits": [
+      "Operating PV must not exceed material face PV limits (Table 3-7 typical limits: 543,000 to 2,570,000 lb/in^2 * ft/min).",
+      "Dynamic surface finish f plotted for 0 to 100 microinches RMS (Figure 3.17).",
+      "Requires manufacturer/original design PV_DS to evaluate C_PV = PV_OP / PV_DS.",
+      "Does not model unbalanced mechanical seals without separate adjustment; [VERIFY] pp. 3-21 and 3-27 state 500,000 vs 50,000 PV gives 5x heat instead of 10x."
+    ]
+  },
+  {
+    "id": "springs-compression",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.1 (Equation 4-6)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_G \\cdot C_{DW} \\cdot C_{DC} \\cdot C_N \\cdot C_Y \\cdot C_L \\cdot C_K \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 23.8 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Derived empirically from cubic stress-to-tensile-strength ratio (S_G / T_S)^3 using Wahl curvature/shear stress concentration K_W.",
+      "Intended for use in the absence of manufacturer S_10 (90% survival cycles) fatigue test data.",
+      "For closed-end compression springs (ground or unground), active coils N_a = N_total - 2.",
+      "Variable-diameter springs (conical, barrel, hourglass) are analyzed by subdividing into increments and summing increment failure rates."
+    ],
+    "limits": [
+      "Wire diameter D_W plotted for 0.01 to 0.17 in; Table 4-3 tensile strengths T_S (110e3 to 295e3 lbs/in^2) are based on 0.1 in wire diameter.",
+      "Mean coil diameter D_C plotted for 0.30 to 2.90 in; active coils N_a plotted for 5 to 25.",
+      "Spring deflection (L_1 - L_2) plotted for 0.2 to 6.2 in; [VERIFY] Eq. (4-1) defines L_2 as final deflection whereas Eq. (4-2) & Fig. 4.13 treat (L_1 - L_2) as deflection.",
+      "Spring index r = D_C / D_W plotted for 4.0 to 16.0 (Wahl factor K_W requires r > 1).",
+      "Cycle rate CR plotted for 0 to 500 cycles/min (C_CS = 0.100 for CR <= 30; cyclic regime defined as >= 10,000 lifetime cycles).",
+      "[VERIFY] Corrosive factor C_R and manufacturing QC factor C_M equal 1.0 when protective/QC measures are known, with no formula or table for values > 1.0."
+    ]
+  },
+  {
+    "id": "springs-extension",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.2 (References Section 4.4.1 / Equation 4-6)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_G \\cdot C_{DW} \\cdot C_{DC} \\cdot C_N \\cdot C_Y \\cdot C_L \\cdot C_K \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 23.8 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Uses the same failure rate equations and C-factors as helical compression springs (Section 4.4.1).",
+      "All coils are active, so N_a equals total number of coils.",
+      "Spring ends/hooks are smoothly formed integral to coiling with bend radius >= 1.5x wire diameter and no tool-mark stress risers."
+    ],
+    "limits": [
+      "Maximum extended length must be controlled to avoid exceeding yield/fatigue limits.",
+      "Shares all geometric, deflection, material, cycle-rate, C_R, and C_M parameter ranges and [VERIFY] flags with compression springs (Section 4.4.1)."
+    ]
+  },
+  {
+    "id": "springs-torsion",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.3 (Equation 4-12)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_E \\cdot C_{DW} \\cdot C_N \\cdot C_Y \\cdot C_L \\cdot C_{CS} \\cdot C_{DC} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 14.3 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Round-wire helical torsion spring stressed in bending rather than torsion (uses modulus of elasticity E_M via C_E instead of G_M).",
+      "Spring is always loaded in a direction that causes its coil body diameter to decrease (D_C = D_I * N_a / (N_a + theta)).",
+      "Close-wound body length increases with angular deflection as L_2 = D_W * (N_a + 1 + theta)."
+    ],
+    "limits": [
+      "Must not be loaded in the direction that expands coil diameter.",
+      "Wire diameter D_W plotted 0.01 to 0.17 in; active coils N_a plotted 5 to 25; coil diameter D_C plotted 0.30 to 3.00 in (C_DC exponent is 3 in Fig. 4.21).",
+      "Angular deflection theta plotted 0.08 to 1.40 revolutions (Fig. 4.15); [VERIFY] p. 4-15 text mistakenly cross-references Figure 4.13 instead of Figure 4.15 for C_L.",
+      "[VERIFY] Eq. (4-10) bending stress uses factor 3/pi instead of standard mechanics pi for round wire in revolutions, calibrated internally to lambda_SP,B = 14.3."
+    ]
+  },
+  {
+    "id": "springs-curved-washer",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.4 (Equation 4-14)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_E \\cdot C_t \\cdot C_D \\cdot C_Y \\cdot C_f \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 1.1 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Curved washer flattens under axial load causing elastic radial and circumferential bending strains, with peak stress at the convex inner edge.",
+      "Bearing surfaces are sufficiently hard to prevent washer corners from scoring the shaft.",
+      "Based on cubic ratio (S / T_S)^3 using bending stress S = 6 * E_M * f * t / OD^2."
+    ],
+    "limits": [
+      "Exerts relatively light thrust loads compared to Belleville washers.",
+      "Material thickness t plotted for 0.010 to 0.080 in (Fig. 4.16).",
+      "Outside diameter OD plotted for 0.60 to 3.50 in (Fig. 4.17).",
+      "Washer deflection f plotted for 0.02 to 0.14 in (Fig. 4.18)."
+    ]
+  },
+  {
+    "id": "springs-wave-washer",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.5 (Equation 4-16)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_E \\cdot C_t \\cdot C_D \\cdot C_Y \\cdot C_f \\cdot C_{NW} \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 1.9 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Wave washer applies moderate thrust loads in limited radial space using bending stress S = 0.3 * pi * E_M * f * t * N^2 / D^2.",
+      "Washer diameter factor C_D uses outside diameter OD (Fig. 4.17) even though Eq. (4-15) uses mean diameter D = (OD + ID)/2."
+    ],
+    "limits": [
+      "Number of waves NW tabulated in Table 4-4 for integer values 3 through 8 only (C_NW = (5 / NW)^2).",
+      "[VERIFY] Eq. (4-15) places N^2 in the numerator of stress S (implying N^6 scaling under Eq. 4-11), whereas Table 4-4 defines C_NW = (5 / NW)^2 (decreasing with NW).",
+      "Thickness t (0.010-0.080 in), OD (0.60-3.50 in), and deflection f (0.02-0.14 in) share Figures 4.16, 4.17, and 4.18."
+    ]
+  },
+  {
+    "id": "springs-belleville-washer",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.6 (Equation 4-18)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_E \\cdot C_t \\cdot C_D \\cdot C_f \\cdot C_Y \\cdot C_S \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 2.6 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Conical disc spring capable of very high loads at small deflections, with peak stress occurring at the top inner edge.",
+      "Compressive stress geometry factor C_S accounts for OD/ID ratio R via Figure 4.19."
+    ],
+    "limits": [
+      "Dimension ratio R = OD / ID plotted for 1.2 to 5.0 (requires R > 1 since ln(R) appears in denominator).",
+      "[VERIFY] Text on p. 4-20 cites Figure 4.17 for R, whereas R = OD / ID is actually defined in Figure 4.19.",
+      "Thickness t (0.010-0.080 in), OD (0.60-3.50 in), and deflection f (0.02-0.14 in) share Figures 4.16, 4.17, and 4.18."
+    ]
+  },
+  {
+    "id": "springs-cantilever",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.7 (Equation 4-20)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_E \\cdot C_t \\cdot C_L \\cdot C_f \\cdot C_Y \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 1.1 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Flat-strip cantilever beam where only the active flexing portion is analyzed as an independent cantilever spring.",
+      "Bending stress follows S = 3 * E_M * f * t / (2 * L^2)."
+    ],
+    "limits": [
+      "Active spring length L plotted for 0.6 to 3.5 in (Fig. 4.22, C_L = (1.20 / L)^6).",
+      "Thickness t (0.010-0.080 in) and deflection f (0.02-0.14 in) follow Figures 4.16 and 4.18."
+    ]
+  },
+  {
+    "id": "springs-beam",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 4, Revision E)",
+    "chapter": "Chapter 4: Springs",
+    "section": "Section 4.4.8 (Equation 4-22)",
+    "equationLatex": "\\lambda_{SP} = \\lambda_{SP,B} \\cdot C_E \\cdot C_t \\cdot C_L \\cdot C_f \\cdot C_Y \\cdot C_{CS} \\cdot C_R \\cdot C_M, \\quad \\lambda_{SP,B} = 4.4 \\text{ failures}/10^6\\text{ hr}",
+    "assumptions": [
+      "Rectangular arc-formed beam spring whose ends are free to expand laterally under load.",
+      "Bending stress follows S = 6 * E_M * f * t / L^2."
+    ],
+    "limits": [
+      "Requires unrestrained lateral end expansion; constrained ends invalidate Eq. (4-21).",
+      "Active length L plotted for 0.6 to 3.5 in (Fig. 4.22); thickness t (0.010-0.080 in) and deflection f (0.02-0.14 in) follow Figures 4.16 and 4.18.",
+      "[VERIFY] Base failure rate ratio vs. cantilever spring is 4.4 / 1.1 = 4, whereas (S_beam / S_cant)^3 = 4^3 = 64."
+    ]
+  },
+  {
+    "id": "bearings-dynamic-rating",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 7, Revision D)",
+    "chapter": "Chapter 7: Bearings",
+    "section": "Section 7.6 (Equation 7-4)",
+    "equationLatex": "\\lambda_{BE} = \\lambda_{BE,B} \\cdot C_R \\cdot C_{\\nu} \\cdot C_{CW} \\cdot C_t \\cdot C_{SF} \\cdot C_C, \\quad L_{10h} = \\frac{10^6}{60 n}\\left(\\frac{L_S}{L_A}\\right)^y",
+    "assumptions": [
+      "Derived from the Lundberg-Palmgren statistical subsurface rolling-contact fatigue L_10 life rating using basic dynamic load rating L_S.",
+      "Combined radial and thrust loads are converted to an equivalent radial load L_A = X*F_R + Y*F_A (or L_A approx 0.5*L_S for preliminary estimates).",
+      "Load-life exponent y = 3.0 for ball bearings and y = 3.3 for roller bearings (vs. 10/3 in ISO 281:2007).",
+      "STRICT ENGINEERING INTEGRITY NOTE: ISO 281:2007 L_10 rating life is fatigue life at 90% survival probability, NOT a constant-failure-rate MTBF and NOT a full Weibull model. NSWC-11 recommends L_50 (C_R = 0.29) only as an approximation for compatibility with MTBF-based assembly sums."
+    ],
+    "limits": [
+      "Axial load F_A should not exceed 30% of radial load F_R (p. 7-10).",
+      "Lubricant viscosity ratio nu_O / nu_L plotted for 0.1 to 2.0 ([VERIFY] p. 7-12 erroneously cites Fig. 7.2 instead of Fig. 7.3).",
+      "Water content CW plotted 0.0 to 1.0% (capped at C_CW = 11.00 for CW > 0.8%; CW = 0 and C_CW = 1.00 for water-based lubricants).",
+      "Bearing temperature T_O plotted 60 to 250 deg C (C_t = 1.0 for T_O < 183 deg C).",
+      "Contamination factor C_C split at bearing diameter < 100 mm vs > 100 mm (exact 100 mm boundary unstated; Table 7-4 header misprints 'Service Factor, C_C').",
+      "[VERIFY] CRITICAL UNIT DISCREPANCY: p. 7-11 defines lambda_BE,B in failures/million hours as 1/L_10h, whereas L_10h is in hours (1/L_10h is failures/hour; failures/million hours requires 10^6 / L_10h)."
+    ]
+  },
+  {
+    "id": "bearings-rated-l10",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 7, Revision D)",
+    "chapter": "Chapter 7: Bearings",
+    "section": "Section 7.6 (Equation 7-5)",
+    "equationLatex": "\\lambda_{BE} = \\lambda_{BE,B} \\cdot C_Y \\cdot C_R \\cdot C_{\\nu} \\cdot C_{CW} \\cdot C_t \\cdot C_{SF} \\cdot C_C, \\quad C_y = \\left(\\frac{L_A}{L_S}\\right)^y",
+    "assumptions": [
+      "Used when manufacturer published L_10h life (at rated dynamic load and 90% survival) or historical L_10h life is directly available.",
+      "Applied load factor C_Y adjusts the rated L_10h life for the actual equivalent radial load L_A relative to dynamic load rating L_S.",
+      "STRICT ENGINEERING INTEGRITY NOTE: ISO 281:2007 L_10 rating life is fatigue life at 90% survival probability, NOT a constant-failure-rate MTBF and NOT a full Weibull model. Converting L_10 to lambda_BE (or L_50 via C_R = 0.29) is a handbook approximation, not a true Weibull hazard model."
+    ],
+    "limits": [
+      "Applied load ratio L_A / L_S plotted for 0.1 to 1.4 in Figure 7.2.",
+      "Shares F_A <= 0.30*F_R, C_nu, C_CW, C_t, C_SF, C_C ranges and limits with Equation (7-4).",
+      "[VERIFY] CRITICAL UNIT DISCREPANCY: p. 7-11 defines lambda_BE,B in failures/million hours as 1/L_10h where L_10h is in hours (requires 10^6 / L_10h for failures/million hours)."
+    ]
+  },
+  {
+    "id": "gears",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 8, Revision A)",
+    "chapter": "Chapter 8: Gears and Splines",
+    "section": "Section 8.4 (Equation 8-2)",
+    "equationLatex": "\\lambda_G = \\lambda_{G,B} \\cdot C_{GS} \\cdot C_{GP} \\cdot C_{GA} \\cdot C_{GL} \\cdot C_{GT} \\cdot C_{GV}",
+    "assumptions": [
+      "Gear base failure rate lambda_G,B is obtained from manufacturer specification at rated speed, load, lubricant, and temperature, or defaulted to 1 failure / 10^8 revolutions.",
+      "Helical gears are analyzed using an equivalent spur tooth per AGMA strength procedures.",
+      "Load factor C_GP combines EHL film thickness exponent (0.13) and tooth fatigue exponent (4.56) into exponent 4.69 around reference ratio k = 0.50."
+    ],
+    "limits": [
+      "Speed ratio V_o / V_d plotted for 0.1 to 1.4 (note C_GS = 1.0 + (V_o/V_d)^0.7 evaluates to 2.0 at V_o = V_d).",
+      "Load ratio L_O / L_D plotted for 0.1 to 1.2 (k = 0.50).",
+      "Misalignment angle A_E plotted for 0.4 to 2.2 degrees (equivalent to Eq. 8-7 in radians).",
+      "Viscosity ratio nu_O / nu_L plotted for 0.1 to 2.0.",
+      "Operating temperature T_AT plotted for -50 to 700 deg F (C_GT = 1.0 for T_AT <= 160 deg F).",
+      "Table 8-1 (p. 8-19) AGMA service factors C_GV cover 1.00 to 2.25 for speed-decreasing drives ([VERIFY] two separate tables are both numbered Table 8-1 in Chapter 8).",
+      "[VERIFY] CRITICAL UNIT DISCREPANCY: p. 8-9 footnote writes lambda_G,B = (RPM * 60) / 10^8, which is failures/hour, whereas Eq. (8-2) specifies failures/million operating hours (requiring 10^6 factor)."
+    ]
+  },
+  {
+    "id": "splines",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 8, Revision A)",
+    "chapter": "Chapter 8: Gears and Splines",
+    "section": "Section 8.5 (Equations 8-11, 8-12, 8-13)",
+    "equationLatex": "\\lambda_{GS} = \\lambda_{GS,B} \\cdot C_{GS} \\cdot C_{GL} \\cdot C_{GT} \\cdot C_{GV}, \\quad \\lambda_{GS,B} = \\frac{10^6}{\\theta}, \\quad \\theta = 7.08\\times 10^{-10}\\left(\\frac{\\phi G_L}{G_D}\\right)^{4.56}(A_E)^{-2.36}",
+    "assumptions": [
+      "Analytical spline wear/fatigue life theta (in revolutions) follows Canterbury and Lowther (Reference 11).",
+      "Misalignment A_E and torque G_T are embedded directly inside theta, so C_GA and C_GP are excluded from Eq. (8-13).",
+      "Loose splines are assumed flooded with oil where possible and crowned to prevent excessive fretting wear."
+    ],
+    "limits": [
+      "Requires nonzero misalignment A_E > 0 (radians), nonzero torque G_T > 0 (in-lbs), and nonzero spline diameter G_D > 0 (in).",
+      "Shares C_GS (V_o/V_d 0.1-1.4), C_GL (nu_O/nu_L 0.1-2.0), C_GT (-50 to 700 deg F), and C_GV (Table 8-1) limits with gears.",
+      "[VERIFY] Eq. (8-11) defines lambda_GS in failures/million revolutions, whereas Eq. (8-13) multiplies by gear operating-hour factors without stating an RPM * 60 conversion to failures/million operating hours.",
+      "[VERIFY] Text below Eq. (8-13) on p. 8-13 misprints 'GGV' instead of 'CGV'; G_B (Brinell tooth hardness) is specified in lbs/in^2 rather than standard HB units."
+    ]
+  }
+]
