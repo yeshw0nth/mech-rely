@@ -109,14 +109,19 @@ export function FastenerCalculatorPanel({
   };
 
   const mttfYears = Number.isFinite(output.impliedMeanHours) ? output.impliedMeanHours / 8760 : 0;
-  const preloadStressDisplay = isSi
-    ? `${roundClean(psiToMpa(output.preloadStressKpsi * 1000), 0)} MPa`
-    : `${roundClean(output.preloadStressKpsi, 1)} kpsi`;
+  const preloadStressDisplay = Number.isFinite(output.preloadStressKpsi)
+    ? isSi
+      ? `${roundClean(psiToMpa(output.preloadStressKpsi * 1000), 0)} MPa`
+      : `${roundClean(output.preloadStressKpsi, 1)} kpsi`
+    : '—';
   const proofStressDisplay = isSi
     ? `${Math.round(psiToMpa(output.proofLoadKpsi * 1000))} MPa`
     : `${output.proofLoadKpsi} kpsi`;
   const maxFastenerFactor = Math.max(0, ...factorChartData.map((d) => d.value));
-  const fastenerTelemetry = `Preload ${output.proofUtilizationPercent.toFixed(0)}% Proof · Vib: ${
+  const proofPctText = Number.isFinite(output.proofUtilizationPercent)
+    ? `${output.proofUtilizationPercent.toFixed(0)}%`
+    : '—';
+  const fastenerTelemetry = `Preload ${proofPctText} Proof · Vib: ${
     input.vibrationMode
   } · Peak ${maxFastenerFactor.toFixed(2)}×`;
 

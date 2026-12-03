@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AGMA_SERVICE_FACTOR_TABLE,
   nswc11GearsModel,
@@ -53,6 +53,19 @@ export function GearCalculatorPanel({
   const [primeMover, setPrimeMover] = useState<ShockClass>('uniform');
   const [drivenLoad, setDrivenLoad] = useState<ShockClass>('medium-shock');
 
+  useEffect(() => {
+    const shockOrder: ShockClass[] = ['uniform', 'medium-shock', 'heavy-shock'];
+    for (const pm of shockOrder) {
+      for (const dl of shockOrder) {
+        if (Math.abs(AGMA_SERVICE_FACTOR_TABLE[pm][dl] - input.agmaServiceFactorCGV) < 1e-4) {
+          setPrimeMover(pm);
+          setDrivenLoad(dl);
+          return;
+        }
+      }
+    }
+  }, [input.agmaServiceFactorCGV]);
+
   const output = useMemo(() => nswc11GearsModel.calculate(input), [input]);
 
   const isSi = unitSystem === 'si';
@@ -92,9 +105,11 @@ export function GearCalculatorPanel({
     const match = gears.find(
       (g) =>
         g.designation === input.designation &&
+        input.modelKind === 'gear' &&
         g.designSpeedRpm === input.designSpeedRpm &&
         Math.abs(g.designLoadLbs - input.designLoadLbs) < 1 &&
-        Math.abs(g.misalignmentDeg - input.misalignmentDeg) < 1e-4
+        Math.abs(g.misalignmentDeg - input.misalignmentDeg) < 1e-4 &&
+        Math.abs(g.agmaServiceFactor - input.agmaServiceFactorCGV) < 1e-4
     );
     return match ? match.id : 'custom';
   }, [gears, input]);

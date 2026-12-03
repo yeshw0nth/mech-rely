@@ -110,6 +110,14 @@ export interface Nswc11ShaftOutput {
   traceSteps: TraceStep[];
 }
 
+function isPos(val: number): boolean {
+  return Number.isFinite(val) && val > 0;
+}
+
+function isNonNeg(val: number): boolean {
+  return Number.isFinite(val) && val >= 0;
+}
+
 function fmt(val: number, decimals = 4): string {
   if (!Number.isFinite(val)) return 'NaN';
   if (Math.abs(val) >= 10000) {
@@ -190,47 +198,55 @@ export function validateNswc11ShaftLimits(input: Nswc11ShaftInput): ValidationRe
   const errors: GuardrailMessage[] = [];
   const warnings: GuardrailMessage[] = [];
 
-  if (!(input.smallDiameterIn > 0) || !(input.largeDiameterIn > 0)) {
+  if (!isPos(input.smallDiameterIn) || !isPos(input.largeDiameterIn)) {
     errors.push({
       code: 'ERR_SHAFT_DIA',
       severity: 'critical',
       title: 'Invalid Shaft Diameter',
-      detail: 'Primary shaft diameter d and shoulder diameter D must both be > 0.',
+      detail: 'Primary shaft diameter d and shoulder diameter D must both be finite and > 0.',
     });
   }
-  if (!(input.designCycles > 0)) {
+  if (!isPos(input.tensileStrengthKpsi)) {
+    errors.push({
+      code: 'ERR_SHAFT_TS',
+      severity: 'critical',
+      title: 'Invalid Tensile Strength (T_S)',
+      detail: 'Shaft ultimate tensile strength T_S must be finite and > 0 kpsi.',
+    });
+  }
+  if (!isPos(input.designCycles)) {
     errors.push({
       code: 'ERR_SHAFT_CYCLES',
       severity: 'critical',
       title: 'Invalid Endurance Cycle Count (N)',
-      detail: 'Reference fatigue cycles N must be > 0.',
+      detail: 'Reference fatigue cycles N must be finite and > 0.',
     });
   }
-  if (!(input.rpm > 0) || input.transmittedHp < 0) {
+  if (!isPos(input.rpm) || !isNonNeg(input.transmittedHp)) {
     errors.push({
       code: 'ERR_SHAFT_SPEED_POWER',
       severity: 'critical',
       title: 'Invalid Speed or Power',
-      detail: 'Shaft rotational speed must be > 0 RPM and transmitted power >= 0 hp.',
+      detail: 'Shaft rotational speed must be finite and > 0 RPM and transmitted power >= 0 hp.',
     });
   }
-  if (!(input.modulusElasticityMpsi > 0) || !(input.allowableDeflectionIn > 0)) {
+  if (!isPos(input.modulusElasticityMpsi) || !isPos(input.allowableDeflectionIn)) {
     errors.push({
       code: 'ERR_SHAFT_STIFFNESS',
       severity: 'critical',
       title: 'Invalid Modulus (E) or Allowable Deflection (b)',
-      detail: 'Modulus of elasticity E and allowable shaft deflection b must be > 0.',
+      detail: 'Modulus of elasticity E and allowable shaft deflection b must be finite and > 0.',
     });
   }
-  if (!(input.filletRadiusIn > 0)) {
+  if (!isPos(input.filletRadiusIn)) {
     errors.push({
       code: 'ERR_SHAFT_FILLET',
       severity: 'critical',
       title: 'Invalid Fillet Radius (r)',
-      detail: 'Shoulder fillet radius r must be > 0 in for Eq. (20-10).',
+      detail: 'Shoulder fillet radius r must be finite and > 0 in for Eq. (20-10).',
     });
   }
-  if (input.primaryLengthIn <= 0 || input.shoulderLengthIn < 0 || input.radialLoadLb < 0) {
+  if (!isPos(input.primaryLengthIn) || !isNonNeg(input.shoulderLengthIn) || !isNonNeg(input.radialLoadLb)) {
     errors.push({
       code: 'ERR_SHAFT_GEOM',
       severity: 'critical',
@@ -238,12 +254,20 @@ export function validateNswc11ShaftLimits(input: Nswc11ShaftInput): ValidationRe
       detail: 'Primary span length must be > 0 in, shoulder length >= 0, and radial force F >= 0 lb.',
     });
   }
-  if (input.hasGrooves && (!(input.grooveDepthIn > 0) || !(input.grooveRadiusIn > 0))) {
+  if (!Number.isFinite(input.operatingTempF) || input.operatingTempF <= -459.67) {
+    errors.push({
+      code: 'ERR_SHAFT_TEMP',
+      severity: 'critical',
+      title: 'Unphysical Operating Temperature',
+      detail: 'Operating temperature must be finite and above absolute zero (-459.67 °F).',
+    });
+  }
+  if (input.hasGrooves && (!isPos(input.grooveDepthIn) || !isPos(input.grooveRadiusIn))) {
     errors.push({
       code: 'ERR_SHAFT_GROOVE',
       severity: 'critical',
       title: 'Invalid Shaft Groove Geometry',
-      detail: 'Groove depth h and root radius r must be > 0 when shaft grooves are enabled.',
+      detail: 'Groove depth h and root radius r must be finite and > 0 when shaft grooves are enabled.',
     });
   }
 
@@ -327,6 +351,15 @@ export function validateNswc11ShaftLimits(input: Nswc11ShaftInput): ValidationRe
     });
   }
 
+  if (input.radialLoadLb === 0) {
+    warnings.push({
+      code: 'WARN_SHAFT_ZERO_RADIAL_LOAD',
+      severity: 'warning',
+      title: 'Zero Radial Unbalance Force Yields C_DY = 0 (λ_SH = 0)',
+      detail: 'NSWC-11 Eq. (20-8) scales linearly with radial load F; enter residual radial/unbalance force for finite deflection prediction.',
+    });
+  }
+
   return { valid: true, errors, warnings };
 }
 
@@ -334,13 +367,13 @@ export function calculateNswc11Shafts(input: Nswc11ShaftInput): Nswc11ShaftOutpu
   const validation = validateNswc11ShaftLimits(input);
   if (!validation.valid) {
     return {
-      baseFailureRatePerMillionCycles: NaN,
-      failureRatePerMillionCycles: NaN,
-      hourlyFailureRatePerMillionHr: NaN,
-      impliedMeanHours: NaN,
-      transmittedTorqueInLb: NaN,
-      torsionalShearStressPsi: NaN,
-      cantileverDeflectionIn: NaN,
+      baseFailureRatePerMillionCycles: 0,
+      failureRatePerMillionCycles: 0,
+      hourlyFailureRatePerMillionHr: 0,
+      impliedMeanHours: 0,
+      transmittedTorqueInLb: 0,
+      torsionalShearStressPsi: 0,
+      cantileverDeflectionIn: 0,
       dominantDriverLabel: 'Invalid Input',
       factors: { Cf: 1, CT: 1, CDY: 1, CSCR: 1, CSCG: 1, CSC: 2 },
       validation,
@@ -453,7 +486,7 @@ export function calculateNswc11Shafts(input: Nswc11ShaftInput): Nswc11ShaftOutpu
     },
     {
       stepNumber: 6,
-      label: 'Shaft Failure Rate (λ_SH & Hourly Rate)',
+      label: 'Shaft Failure Rate (λ_SH, λ_hr)',
       formulaSymbolic: 'λ_SH = λ_SH,B · C_f · C_T · C_DY · C_SC;  λ_hr = λ_SH · 60 · RPM',
       formulaSubstituted: `λ_SH = ${fmt(lambdaSHB, 4)} × ${fmt(Cf, 4)} × ${fmt(CT, 3)} × ${fmt(
         CDY,

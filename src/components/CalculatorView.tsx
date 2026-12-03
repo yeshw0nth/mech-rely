@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Area,
   CartesianGrid,
@@ -99,6 +99,25 @@ export function CalculatorView({
     input.aIsoOverride !== undefined
   );
   const [manualAIsoValue, setManualAIsoValue] = useState<number>(input.aIsoOverride ?? 1.5);
+
+  useEffect(() => {
+    setUseManualAIso(input.aIsoOverride !== undefined);
+    if (input.aIsoOverride !== undefined) {
+      setManualAIsoValue(input.aIsoOverride);
+    }
+  }, [input.aIsoOverride]);
+
+  useEffect(() => {
+    if (input.radialLoadFR_kN !== undefined || input.axialLoadFA_kN !== undefined) {
+      setLoadMode('combined');
+      setRadialFR(input.radialLoadFR_kN ?? input.equivalentLoadP_kN);
+      setAxialFA(input.axialLoadFA_kN ?? 0);
+    } else {
+      setLoadMode('direct');
+      setRadialFR(input.equivalentLoadP_kN);
+      setAxialFA(0);
+    }
+  }, [input.radialLoadFR_kN, input.axialLoadFA_kN, input.equivalentLoadP_kN]);
 
   const [targetLifeHours, setTargetLifeHours] = useState<number>(20000);
   const [useModifiedCurve, setUseModifiedCurve] = useState<boolean>(false);
@@ -247,7 +266,7 @@ export function CalculatorView({
         >
           {bearings.map((b) => (
             <option key={b.id} value={b.id}>
-              {b.designation} — {b.boreMm}×{b.odMm}×{b.widthMm} mm (C = {b.dynamicLoadRatingC_kN} kN)
+              {b.designation} — {b.boreMm}×{b.odMm}×{b.widthMm} mm (C = {dispLoad(b.dynamicLoadRatingC_kN)} {loadUnit})
             </option>
           ))}
           {matchedCatalogueId === 'custom' && (

@@ -15,7 +15,7 @@ import {
 import type { TraceStep, ValidationResult } from '../../lib/models/types';
 import type { ReferenceModelEntry } from '../../types/domain';
 import { Viewport3D, type Viewport3DSpec } from '../viewer3d/Viewport3D';
-import { MathFormula, traceStringToLatex } from './MathFormula';
+import { MathFormula, RichStepLabel, traceStringToLatex } from './MathFormula';
 import { HelpTooltip, type KpiMetric, type RightInspectorTab } from './Primitives';
 
 export function InspectorAccordion({
@@ -170,7 +170,7 @@ export function WorkbenchShell({
                         {step.stepNumber}
                       </span>
                       <span className="text-xs font-semibold text-[#0F172A]">
-                        <MathFormula tex={traceStringToLatex(step.label)} inline />
+                        <RichStepLabel text={step.label} />
                       </span>
                     </div>
                     <div className="pl-7 text-xs space-y-0.5 overflow-x-auto">

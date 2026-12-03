@@ -1,6 +1,6 @@
 import type { TraceStep, ValidationResult } from '../lib/models/types';
 import type { ReferenceModelEntry } from '../types/domain';
-import { MathFormula, traceStringToLatex } from './ui/MathFormula';
+import { MathFormula, RichStepLabel, traceStringToLatex } from './ui/MathFormula';
 
 export interface PrintReportRow {
   parameter: string;
@@ -145,7 +145,9 @@ export function PrintReportFooter({ data }: { data: PrintReportData }) {
             {data.traceSteps.map((s) => (
               <tr key={s.stepNumber}>
                 <td className="py-1.5 pr-2 font-mono font-bold">{s.stepNumber}</td>
-                <td className="py-1.5 pr-2 font-semibold">{s.label}</td>
+                <td className="py-1.5 pr-2 font-semibold">
+                  <RichStepLabel text={s.label} />
+                </td>
                 <td className="py-1.5 pr-2 space-y-1">
                   <div className="text-slate-600">
                     <MathFormula inline tex={traceStringToLatex(s.formulaSymbolic)} />

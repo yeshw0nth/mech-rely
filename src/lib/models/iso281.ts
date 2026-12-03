@@ -52,6 +52,8 @@ export interface Iso281Output {
   exponentP: number;
   /** Effective equivalent load P used (kN) */
   effectiveLoadP_kN: number;
+  /** Static equivalent load P0 used for s0 = C0 / P0 (ISO 76 when FR/FA given, else P) */
+  staticEquivalentLoadP0_kN: number;
   /** Basic rating life L10 at 90% survival (millions of revolutions) */
   l10MillionRev: number;
   /** Basic rating life L10h at 90% survival (operating hours) */
@@ -164,6 +166,25 @@ export function computeAIso(
   return { aIso: raw, kappaEffective, fatigueRatioX, wasCappedAt50: false };
 }
 
+function isPos(val: number | undefined): val is number {
+  return val !== undefined && Number.isFinite(val) && val > 0;
+}
+
+function isNonNeg(val: number | undefined): val is number {
+  return val !== undefined && Number.isFinite(val) && val >= 0;
+}
+
+export function computeStaticEquivalentLoadP0(
+  input: Pick<Iso281Input, 'bearingKind' | 'equivalentLoadP_kN' | 'radialLoadFR_kN' | 'axialLoadFA_kN'>
+): number {
+  if (isNonNeg(input.radialLoadFR_kN) && isNonNeg(input.axialLoadFA_kN)) {
+    const x0 = input.bearingKind === 'ball' ? 0.6 : 0.5;
+    const y0 = input.bearingKind === 'ball' ? 0.5 : 0.22;
+    return Math.max(input.radialLoadFR_kN, x0 * input.radialLoadFR_kN + y0 * input.axialLoadFA_kN);
+  }
+  return input.equivalentLoadP_kN;
+}
+
 function fmt(value: number, decimals = 3): string {
   if (!Number.isFinite(value)) return 'NaN';
   if (Math.abs(value) >= 10000) {
@@ -175,34 +196,48 @@ function fmt(value: number, decimals = 3): string {
   return Number(value.toFixed(decimals)).toString();
 }
 
-function buildTraceSteps(input: Iso281Input): TraceStep[] {
-  const p = getExponentP(input.bearingKind);
-  const pStr = input.bearingKind === 'ball' ? '3' : '10/3 (3.333)';
+interface Iso281Intermediates {
+  exponentP: number;
+  pStr: string;
+  l10MillionRev: number;
+  l10Hours: number;
+  a1: number;
+  aIso: number;
+  kappaEffective: number;
+  fatigueRatioX: number;
+  wasCappedAt50: boolean;
+  l10mMillionRev: number;
+  l10mHours: number;
+  staticEquivalentLoadP0_kN: number;
+  staticSafetyFactorS0: number;
+}
+
+function buildTraceStepsFromIntermediates(
+  input: Iso281Input,
+  calc: Iso281Intermediates
+): TraceStep[] {
+  const {
+    pStr,
+    l10MillionRev: l10,
+    l10Hours: l10h,
+    a1,
+    aIso,
+    kappaEffective,
+    fatigueRatioX,
+    wasCappedAt50,
+    l10mMillionRev: l10m,
+    l10mHours: l10mh,
+    staticEquivalentLoadP0_kN: P0,
+    staticSafetyFactorS0: s0,
+  } = calc;
   const P = input.equivalentLoadP_kN;
   const C = input.dynamicLoadRatingC_kN;
   const C0 = input.staticLoadRatingC0_kN;
   const Pu = input.fatigueLoadLimitPu_kN;
   const n = input.rpm;
-  const a1 = ISO281_A1_TABLE[input.reliabilityPercent] ?? 1.0;
-
-  const l10 = P > 0 && C > 0 ? Math.pow(C / P, p) : 0;
-  const l10h = n > 0 ? (1e6 / (60 * n)) * l10 : 0;
-
-  const aIsoCalc = computeAIso(
-    input.bearingKind,
-    input.lubricationKappa,
-    input.contaminationEc,
-    Pu,
-    P
-  );
-  const aIso =
-    input.aIsoOverride !== undefined && input.aIsoOverride > 0
-      ? Math.min(50, input.aIsoOverride)
-      : aIsoCalc.aIso;
-
-  const l10m = a1 * aIso * l10;
-  const l10mh = n > 0 ? (1e6 / (60 * n)) * l10m : 0;
-  const s0 = P > 0 ? C0 / P : Infinity;
+  const hasCombinedP0 =
+    isNonNeg(input.radialLoadFR_kN) && isNonNeg(input.axialLoadFA_kN);
+  const pExp = input.bearingKind === 'ball' ? '3' : '(10/3)';
 
   const lifeSub = input.reliabilityPercent === 90 ? '10m' : `${100 - input.reliabilityPercent}m`;
 
@@ -211,7 +246,7 @@ function buildTraceSteps(input: Iso281Input): TraceStep[] {
       stepNumber: 1,
       label: 'Basic Rating Life (Revolutions)',
       formulaSymbolic: 'L_10 = (C / P)^p',
-      formulaSubstituted: `L_10 = (${fmt(C, 2)} / ${fmt(P, 3)})^${pStr}`,
+      formulaSubstituted: `L_10 = (${fmt(C, 2)} / ${fmt(P, 3)})^${pExp}`,
       resultFormatted: fmt(l10, 3),
       unit: 'million rev',
       referenceNote: `ISO 281:2007 Sec. 5/6 (p = ${pStr} for ${input.bearingKind} bearing; NSWC-11 Ch. 7 uses y = 3.0 ball / 3.3 roller)`,
@@ -229,7 +264,7 @@ function buildTraceSteps(input: Iso281Input): TraceStep[] {
       stepNumber: 3,
       label: 'Reliability Adjustment Factor (a_1)',
       formulaSymbolic: 'a_1 = Table_2(R%)',
-      formulaSubstituted: `a_1(${input.reliabilityPercent}% survival) = ${fmt(a1, 2)}`,
+      formulaSubstituted: `a_1(${input.reliabilityPercent}% \\mathrm{survival}) = ${fmt(a1, 2)}`,
       resultFormatted: fmt(a1, 2),
       unit: 'dimensionless',
       referenceNote: 'ISO 281:2007 Table 2 (a_1 = 1.00 for L_10m at 90% survival)',
@@ -240,17 +275,17 @@ function buildTraceSteps(input: Iso281Input): TraceStep[] {
       formulaSymbolic: 'a_ISO = f(kappa, e_C * P_u / P)',
       formulaSubstituted:
         input.aIsoOverride !== undefined
-          ? `a_ISO (manual override) = ${fmt(aIso, 3)}`
-          : `a_ISO(kappa=${fmt(aIsoCalc.kappaEffective, 2)}, e_C*P_u/P=${fmt(input.contaminationEc, 2)}*${fmt(Pu, 3)}/${fmt(P, 3)}=${fmt(aIsoCalc.fatigueRatioX, 4)})`,
+          ? `a_ISO (\\mathrm{manual override}) = ${fmt(aIso, 3)}`
+          : `a_ISO(kappa=${fmt(kappaEffective, 2)}, e_C*P_u/P=${fmt(input.contaminationEc, 2)}*${fmt(Pu, 3)}/${fmt(P, 3)}=${fmt(fatigueRatioX, 4)})`,
       resultFormatted: fmt(aIso, 3),
       unit: 'dimensionless',
-      referenceNote: aIsoCalc.wasCappedAt50
+      referenceNote: wasCappedAt50
         ? 'ISO 281:2007 Sec. 7 (capped at maximum a_ISO = 50)'
         : 'ISO 281:2007 Sec. 7 / Annex A',
     },
     {
       stepNumber: 5,
-      label: `Modified Rating Life L_${lifeSub} (Revolutions)`,
+      label: `Modified Rating Life (L_${lifeSub})`,
       formulaSymbolic: `L_${lifeSub} = a_1 * a_ISO * L_10`,
       formulaSubstituted: `L_${lifeSub} = ${fmt(a1, 2)} * ${fmt(aIso, 3)} * ${fmt(l10, 3)}`,
       resultFormatted: fmt(l10m, 3),
@@ -259,7 +294,7 @@ function buildTraceSteps(input: Iso281Input): TraceStep[] {
     },
     {
       stepNumber: 6,
-      label: `Modified Rating Life L_${lifeSub}h (Operating Hours)`,
+      label: `Modified Rating Life Hours (L_${lifeSub}h)`,
       formulaSymbolic: `L_${lifeSub}h = (10^6 / (60 * n)) * L_${lifeSub}`,
       formulaSubstituted: `L_${lifeSub}h = (1,000,000 / (60 * ${fmt(n, 0)})) * ${fmt(l10m, 3)}`,
       resultFormatted: fmt(l10mh, 1),
@@ -269,11 +304,11 @@ function buildTraceSteps(input: Iso281Input): TraceStep[] {
     {
       stepNumber: 7,
       label: 'Static Load Safety Check (Brinelling Guardrail)',
-      formulaSymbolic: 's_0 = C_0 / P',
-      formulaSubstituted: `s_0 = ${fmt(C0, 2)} / ${fmt(P, 3)}`,
+      formulaSymbolic: hasCombinedP0 ? 's_0 = C_0 / P_0' : 's_0 = C_0 / P',
+      formulaSubstituted: `s_0 = ${fmt(C0, 2)} / ${fmt(P0, 3)}`,
       resultFormatted: fmt(s0, 2),
       unit: 'ratio',
-      referenceNote: 'ISO 76 / NSWC-11 Sec. 7.5 (P approaching C_0 risks raceway brinelling)',
+      referenceNote: 'ISO 76 / NSWC-11 Sec. 7.5 (P_0 approaching C_0 risks raceway brinelling)',
     },
   ];
 
@@ -284,52 +319,87 @@ export function validateIso281Limits(input: Iso281Input): ValidationResult {
   const errors: GuardrailMessage[] = [];
   const warnings: GuardrailMessage[] = [];
 
-  if (!(input.dynamicLoadRatingC_kN > 0)) {
+  if (!isPos(input.dynamicLoadRatingC_kN)) {
     errors.push({
       code: 'ERR_INVALID_C',
       severity: 'critical',
       title: 'Invalid Dynamic Load Rating (C)',
-      detail: 'Basic dynamic load rating C must be greater than 0 kN.',
+      detail: 'Basic dynamic load rating C must be finite and greater than 0 kN.',
     });
   }
-  if (!(input.staticLoadRatingC0_kN > 0)) {
+  if (!isPos(input.staticLoadRatingC0_kN)) {
     errors.push({
       code: 'ERR_INVALID_C0',
       severity: 'critical',
       title: 'Invalid Static Load Rating (C0)',
-      detail: 'Basic static load rating C0 must be greater than 0 kN.',
+      detail: 'Basic static load rating C0 must be finite and greater than 0 kN.',
     });
   }
-  if (!(input.equivalentLoadP_kN > 0)) {
+  if (!isPos(input.equivalentLoadP_kN)) {
     errors.push({
       code: 'ERR_INVALID_P',
       severity: 'critical',
       title: 'Invalid Equivalent Load (P)',
-      detail: 'Equivalent dynamic load P must be greater than 0 kN.',
+      detail: 'Equivalent dynamic load P must be finite and greater than 0 kN.',
     });
   }
-  if (!(input.rpm > 0)) {
+  if (!isPos(input.rpm)) {
     errors.push({
       code: 'ERR_INVALID_RPM',
       severity: 'critical',
       title: 'Invalid Rotational Speed (n)',
-      detail: 'Operating speed must be greater than 0 RPM for ISO 281 rotating life.',
+      detail: 'Operating speed must be finite and greater than 0 RPM for ISO 281 rotating life.',
     });
   }
-  if (input.fatigueLoadLimitPu_kN < 0) {
+  if (!isNonNeg(input.limitingSpeedRpm)) {
+    errors.push({
+      code: 'ERR_INVALID_LIMIT_RPM',
+      severity: 'critical',
+      title: 'Invalid Limiting Speed',
+      detail: 'Catalog limiting speed must be a finite non-negative number.',
+    });
+  }
+  if (!isNonNeg(input.fatigueLoadLimitPu_kN)) {
     errors.push({
       code: 'ERR_INVALID_PU',
       severity: 'critical',
       title: 'Invalid Fatigue Load Limit (Pu)',
-      detail: 'Fatigue load limit Pu cannot be negative.',
+      detail: 'Fatigue load limit Pu must be finite and non-negative.',
     });
   }
-  if (!(input.lubricationKappa > 0)) {
+  if (!isPos(input.lubricationKappa)) {
     errors.push({
       code: 'ERR_INVALID_KAPPA',
       severity: 'critical',
       title: 'Invalid Viscosity Ratio (kappa)',
-      detail: 'Lubrication viscosity ratio kappa must be greater than 0.',
+      detail: 'Lubrication viscosity ratio kappa must be finite and greater than 0.',
+    });
+  }
+  if (!isNonNeg(input.contaminationEc) || input.contaminationEc > 1.0) {
+    errors.push({
+      code: 'ERR_INVALID_EC',
+      severity: 'critical',
+      title: 'Invalid Contamination Factor (eC)',
+      detail: 'ISO 281 contamination factor eC must lie within [0, 1.0].',
+    });
+  }
+  if (input.aIsoOverride !== undefined && !isPos(input.aIsoOverride)) {
+    errors.push({
+      code: 'ERR_INVALID_AISO_OVERRIDE',
+      severity: 'critical',
+      title: 'Invalid Manual a_ISO Override',
+      detail: 'Manual a_ISO override must be finite and greater than 0.',
+    });
+  }
+  if (
+    (input.radialLoadFR_kN !== undefined && !isNonNeg(input.radialLoadFR_kN)) ||
+    (input.axialLoadFA_kN !== undefined && !isNonNeg(input.axialLoadFA_kN))
+  ) {
+    errors.push({
+      code: 'ERR_INVALID_LOAD_COMPONENTS',
+      severity: 'critical',
+      title: 'Invalid Radial/Axial Load Component',
+      detail: 'Radial load F_R and axial load F_A must be finite and non-negative.',
     });
   }
 
@@ -337,15 +407,17 @@ export function validateIso281Limits(input: Iso281Input): ValidationResult {
     return { valid: false, errors, warnings };
   }
 
-  // Brinelling / static overload check: P vs C0
-  const ratioC0 = input.equivalentLoadP_kN / input.staticLoadRatingC0_kN;
-  const s0 = 1 / ratioC0;
+  // Brinelling / static overload check: P0 (or P) vs C0
+  const p0 = computeStaticEquivalentLoadP0(input);
+  const governingStaticLoad = Math.max(p0, input.equivalentLoadP_kN);
+  const ratioC0 = governingStaticLoad / input.staticLoadRatingC0_kN;
+  const s0 = input.staticLoadRatingC0_kN / p0;
   if (ratioC0 >= 1.0) {
     warnings.push({
       code: 'WARN_BRINELLING_CRITICAL',
       severity: 'critical',
       title: 'CRITICAL: Brinelling / Plastic Indentation Risk (P >= C0)',
-      detail: `Equivalent load P (${fmt(input.equivalentLoadP_kN, 2)} kN) meets or exceeds static load rating C0 (${fmt(input.staticLoadRatingC0_kN, 2)} kN). Permanent raceway indentation (brinelling) is expected.`,
+      detail: `Applied load (${fmt(governingStaticLoad, 2)} kN) meets or exceeds static load rating C0 (${fmt(input.staticLoadRatingC0_kN, 2)} kN). Permanent raceway indentation (brinelling) is expected.`,
       metric: `s0 = ${fmt(s0, 2)} (${fmt(ratioC0 * 100, 1)}% of C0)`,
     });
   } else if (ratioC0 >= 0.8) {
@@ -353,8 +425,8 @@ export function validateIso281Limits(input: Iso281Input): ValidationResult {
       code: 'WARN_BRINELLING_APPROACH',
       severity: 'warning',
       title: 'WARNING: P Approaching C0 — Brinelling Risk',
-      detail: `Equivalent load P is ${fmt(ratioC0 * 100, 1)}% of static rating C0 (s0 = ${fmt(s0, 2)}). Shock loads or transient surges may cause permanent brinelling.`,
-      metric: `P / C0 = ${fmt(ratioC0 * 100, 1)}%`,
+      detail: `Load is ${fmt(ratioC0 * 100, 1)}% of static rating C0 (s0 = ${fmt(s0, 2)}). Shock loads or transient surges may cause permanent brinelling.`,
+      metric: `P0 / C0 = ${fmt(ratioC0 * 100, 1)}%`,
     });
   }
 
@@ -468,17 +540,19 @@ export function buildLoadRpmSafeZone(
 export function computeIso281(input: Iso281Input): Iso281Output {
   const validation = validateIso281Limits(input);
   const exponentP = getExponentP(input.bearingKind);
+  const pStr = input.bearingKind === 'ball' ? '3' : '10/3';
   const a1 = ISO281_A1_TABLE[input.reliabilityPercent] ?? 1.0;
 
   if (!validation.valid) {
     return {
       exponentP,
-      effectiveLoadP_kN: input.equivalentLoadP_kN,
+      effectiveLoadP_kN: Number.isFinite(input.equivalentLoadP_kN) ? input.equivalentLoadP_kN : 0,
+      staticEquivalentLoadP0_kN: 0,
       l10MillionRev: 0,
       l10Hours: 0,
       a1,
       aIso: 0,
-      kappaEffective: Math.min(4.0, Math.max(0.1, input.lubricationKappa || 0.1)),
+      kappaEffective: Math.min(4.0, Math.max(0.1, Number.isFinite(input.lubricationKappa) ? input.lubricationKappa : 0.1)),
       l10mMillionRev: 0,
       l10mHours: 0,
       staticSafetyFactorS0: 0,
@@ -502,20 +576,38 @@ export function computeIso281(input: Iso281Input): Iso281Output {
   );
 
   const aIso =
-    input.aIsoOverride !== undefined && input.aIsoOverride > 0
+    input.aIsoOverride !== undefined
       ? Math.min(50, input.aIsoOverride)
       : aIsoCalc.aIso;
 
   const l10mMillionRev = a1 * aIso * l10MillionRev;
   const l10mHours = (1e6 / (60 * input.rpm)) * l10mMillionRev;
-  const staticSafetyFactorS0 = input.staticLoadRatingC0_kN / input.equivalentLoadP_kN;
-  const staticLoadRatioPercent = (input.equivalentLoadP_kN / input.staticLoadRatingC0_kN) * 100;
+  const staticEquivalentLoadP0_kN = computeStaticEquivalentLoadP0(input);
+  const staticSafetyFactorS0 = input.staticLoadRatingC0_kN / staticEquivalentLoadP0_kN;
+  const staticLoadRatioPercent = (staticEquivalentLoadP0_kN / input.staticLoadRatingC0_kN) * 100;
   const speedUtilizationPercent =
     input.limitingSpeedRpm > 0 ? (input.rpm / input.limitingSpeedRpm) * 100 : 0;
+
+  const traceSteps = buildTraceStepsFromIntermediates(input, {
+    exponentP,
+    pStr,
+    l10MillionRev,
+    l10Hours,
+    a1,
+    aIso,
+    kappaEffective: aIsoCalc.kappaEffective,
+    fatigueRatioX: aIsoCalc.fatigueRatioX,
+    wasCappedAt50: aIsoCalc.wasCappedAt50,
+    l10mMillionRev,
+    l10mHours,
+    staticEquivalentLoadP0_kN,
+    staticSafetyFactorS0,
+  });
 
   return {
     exponentP,
     effectiveLoadP_kN: input.equivalentLoadP_kN,
+    staticEquivalentLoadP0_kN,
     l10MillionRev,
     l10Hours,
     a1,
@@ -528,7 +620,7 @@ export function computeIso281(input: Iso281Input): Iso281Output {
     speedUtilizationPercent,
     fatigueRatioX: aIsoCalc.fatigueRatioX,
     validation,
-    traceSteps: buildTraceSteps(input),
+    traceSteps,
   };
 }
 
@@ -544,5 +636,5 @@ export const iso281Model: ModelModule<Iso281Input, Iso281Output> = {
   ],
   validateLimits: validateIso281Limits,
   calculate: computeIso281,
-  traceSteps: buildTraceSteps,
+  traceSteps: (input) => computeIso281(input).traceSteps,
 };

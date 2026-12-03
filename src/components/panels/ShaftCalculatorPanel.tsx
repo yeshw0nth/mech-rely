@@ -11,6 +11,7 @@ import {
   cToF,
   fToC,
   hpToKw,
+  inLbfToNm,
   inToMm,
   kwToHp,
   lbfToN,
@@ -122,6 +123,7 @@ export function ShaftCalculatorPanel({
       largeDiameterIn: mmToIn(s.largeDiameterMm),
       filletRadiusIn: mmToIn(s.filletRadiusMm),
       operatingTempF: s.operatingTempF,
+      hasGrooves: false,
     });
   };
 
@@ -131,12 +133,13 @@ export function ShaftCalculatorPanel({
       ? `${roundClean(psiToMpa(output.torsionalShearStressPsi), 1)} MPa`
       : `${roundClean(output.torsionalShearStressPsi / 1000, 2)} kpsi`
     : '—';
-  const deflPct = Math.round(
-    (output.cantileverDeflectionIn / Math.max(1e-4, input.allowableDeflectionIn)) * 100
-  );
+  const deflPctText =
+    Number.isFinite(output.cantileverDeflectionIn) && input.allowableDeflectionIn > 0
+      ? `${Math.round((output.cantileverDeflectionIn / input.allowableDeflectionIn) * 100)}%`
+      : '—';
   const shaftTelemetry = `${input.rpm.toLocaleString()} RPM · Stress Factor ${output.factors.CSC.toFixed(
     2
-  )}× · Defl ${deflPct}% Lim`;
+  )}× · Defl ${deflPctText} Lim`;
 
   return (
     <WorkbenchShell
@@ -548,7 +551,7 @@ export function ShaftCalculatorPanel({
           subtext: Number.isFinite(output.transmittedTorqueInLb)
             ? `T = ${
                 isSi
-                  ? `${roundClean(output.transmittedTorqueInLb * 0.112985, 1)} N·m`
+                  ? `${roundClean(inLbfToNm(output.transmittedTorqueInLb), 1)} N·m`
                   : `${roundClean(output.transmittedTorqueInLb, 0)} in·lb`
               } · C(SC)=${output.factors.CSC.toFixed(2)}×`
             : 'Check torque',

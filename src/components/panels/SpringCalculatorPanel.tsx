@@ -104,7 +104,11 @@ export function SpringCalculatorPanel({
         s.designation === input.designation &&
         Math.abs(s.tensileStrengthPsi - input.tensileStrengthPsi) < 1 &&
         Math.abs(s.deflectionIn - input.deflectionIn) < 1e-4 &&
-        (s.wireDiameterIn === undefined || Math.abs(s.wireDiameterIn - input.wireDiameterIn) < 1e-4)
+        Math.abs(s.cycleRateCpm - input.cycleRateCpm) < 1e-4 &&
+        (s.wireDiameterIn === undefined || Math.abs(s.wireDiameterIn - input.wireDiameterIn) < 1e-4) &&
+        (s.odIn === undefined || Math.abs(s.odIn - input.odIn) < 1e-4) &&
+        (s.idIn === undefined || Math.abs(s.idIn - input.idIn) < 1e-4) &&
+        (s.thicknessIn === undefined || Math.abs(s.thicknessIn - input.thicknessIn) < 1e-4)
     );
     return match ? match.id : 'custom';
   }, [springs, input]);
@@ -257,6 +261,7 @@ export function SpringCalculatorPanel({
                   onChange={(v) => onChangeInput({ ...input, modulusRigidityPsi: toStressPsi(v) })}
                   unit={stressUnit}
                   step={isSi ? 500 : 100000}
+                  min={isSi ? 100 : 10000}
                 />
               ) : (
                 <UnitInput
@@ -271,6 +276,7 @@ export function SpringCalculatorPanel({
                   }
                   unit={stressUnit}
                   step={isSi ? 1000 : 500000}
+                  min={isSi ? 100 : 10000}
                 />
               )}
               <UnitInput
@@ -283,6 +289,7 @@ export function SpringCalculatorPanel({
                 onChange={(v) => onChangeInput({ ...input, tensileStrengthPsi: toStressPsi(v) })}
                 unit={stressUnit}
                 step={isSi ? 10 : 1000}
+                min={isSi ? 10 : 1000}
               />
             </div>
           </InspectorAccordion>
@@ -309,6 +316,7 @@ export function SpringCalculatorPanel({
                     onChange={(v) => onChangeInput({ ...input, wireDiameterIn: toLenIn(v) })}
                     unit={lenUnit}
                     step={isSi ? 0.1 : 0.005}
+                    min={isSi ? 0.1 : 0.005}
                   />
                   <UnitInput
                     label={
@@ -320,6 +328,7 @@ export function SpringCalculatorPanel({
                     onChange={(v) => onChangeInput({ ...input, meanCoilDiameterIn: toLenIn(v) })}
                     unit={lenUnit}
                     step={isSi ? 0.5 : 0.02}
+                    min={isSi ? 0.5 : 0.02}
                   />
                   <UnitInput
                     label={
@@ -331,6 +340,7 @@ export function SpringCalculatorPanel({
                     onChange={(v) => onChangeInput({ ...input, activeCoilsNa: v })}
                     unit="coils"
                     step={1}
+                    min={1}
                   />
                   {input.springType === 'torsion' ? (
                     <UnitInput

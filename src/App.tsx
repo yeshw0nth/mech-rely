@@ -19,11 +19,22 @@ import { ShaftCalculatorPanel } from './components/panels/ShaftCalculatorPanel';
 import { SpringCalculatorPanel } from './components/panels/SpringCalculatorPanel';
 import { HistoryDrawer, QuickCatalogueDrawer } from './components/ui/WorkbenchDrawers';
 import {
+  fToC,
+  gpmToLpm,
+  hpToKw,
+  in3MinToMlMin,
+  inLbfToNm,
+  inToMm,
   kwToHp,
+  lbfToN,
+  microInToMicroM,
   mmToIn,
   nToLbf,
   nmToInLbf,
   pitchMmToTpi,
+  psiToMpa,
+  pvImpToSi,
+  roundClean,
   type UnitSystem,
 } from './lib/units';
 import { iso281Model, type Iso281Input } from './lib/models/iso281';
@@ -445,8 +456,8 @@ export function App() {
       pressureDiffPsi: s.pressureDiffPsi,
       surfaceFinishMicroIn: s.surfaceFinishMicroIn,
       allowableLeakageIn3Min: s.allowableLeakageIn3Min ?? prev.allowableLeakageIn3Min,
-      unbalanceFactorK: s.balanceFactorK ?? prev.unbalanceFactorK,
-      pvLimitPsiFpm: s.pvLimitPsiFpm ?? prev.pvLimitPsiFpm,
+      unbalanceFactorK: s.balanceFactorK ?? 0.4,
+      pvLimitPsiFpm: s.pvLimitPsiFpm,
     }));
     setActiveDomain('seal');
     setActiveTab('calculator');
@@ -510,6 +521,7 @@ export function App() {
       largeDiameterIn: mmToIn(s.largeDiameterMm),
       filletRadiusIn: mmToIn(s.filletRadiusMm),
       operatingTempF: s.operatingTempF,
+      hasGrooves: false,
     }));
     setActiveDomain('shaft');
     setActiveTab('calculator');
@@ -600,8 +612,13 @@ export function App() {
       : nswc11GearsModel.version;
 
   const printData: PrintReportData = useMemo(() => {
+    const isSi = unitSystem === 'si';
+
     if (activeDomain === 'bearing') {
       const out = iso281Model.calculate(isoInput);
+      const loadUnit = isSi ? 'kN' : 'lbf';
+      const fmtKn = (kn: number) =>
+        isSi ? `${roundClean(kn, 3)}` : `${Math.round(nToLbf(kn * 1000)).toLocaleString()}`;
       return {
         moduleTitle: 'ISO 281:2007 Rolling Bearing Fatigue Life Module',
         modelVersion: iso281Model.version,
@@ -613,13 +630,13 @@ export function App() {
             value: isoInput.bearingKind === 'ball' ? 'Ball (p=3)' : 'Roller (p=10/3)',
             unit: '',
           },
-          { parameter: 'Dynamic Rating', symbol: 'C', value: `${isoInput.dynamicLoadRatingC_kN}`, unit: 'kN' },
-          { parameter: 'Static Rating', symbol: 'C₀', value: `${isoInput.staticLoadRatingC0_kN}`, unit: 'kN' },
-          { parameter: 'Fatigue Limit', symbol: 'Pᵤ', value: `${isoInput.fatigueLoadLimitPu_kN}`, unit: 'kN' },
+          { parameter: 'Dynamic Rating', symbol: 'C', value: fmtKn(isoInput.dynamicLoadRatingC_kN), unit: loadUnit },
+          { parameter: 'Static Rating', symbol: 'C₀', value: fmtKn(isoInput.staticLoadRatingC0_kN), unit: loadUnit },
+          { parameter: 'Fatigue Limit', symbol: 'Pᵤ', value: fmtKn(isoInput.fatigueLoadLimitPu_kN), unit: loadUnit },
           { parameter: 'Limiting Speed', symbol: 'n(lim)', value: `${isoInput.limitingSpeedRpm.toLocaleString()}`, unit: 'RPM' },
         ],
         inputs: [
-          { parameter: 'Equivalent Load', symbol: 'P', value: `${isoInput.equivalentLoadP_kN}`, unit: 'kN' },
+          { parameter: 'Equivalent Load', symbol: 'P', value: fmtKn(isoInput.equivalentLoadP_kN), unit: loadUnit },
           { parameter: 'Operating Speed', symbol: 'n', value: `${isoInput.rpm.toLocaleString()}`, unit: 'RPM' },
           { parameter: 'Target Reliability', symbol: 'R', value: `${isoInput.reliabilityPercent}`, unit: '%' },
           { parameter: 'Viscosity Ratio', symbol: 'κ', value: `${isoInput.lubricationKappa}`, unit: 'ν/ν₁' },
@@ -629,7 +646,7 @@ export function App() {
           { parameter: 'Basic L₁₀', symbol: 'L₁₀', value: out.l10MillionRev.toFixed(2), unit: 'M rev' },
           { parameter: 'Basic L₁₀ₕ', symbol: 'L₁₀ₕ', value: out.l10Hours.toFixed(1), unit: 'hours' },
           { parameter: 'Modified Lnmh', symbol: 'Lnmh', value: out.l10mHours.toFixed(1), unit: 'hours' },
-          { parameter: 'Static Safety', symbol: 's₀', value: `${out.staticSafetyFactorS0.toFixed(2)}×`, unit: 'C₀/P' },
+          { parameter: 'Static Safety', symbol: 's₀', value: `${out.staticSafetyFactorS0.toFixed(2)}×`, unit: 'C₀/P₀' },
         ],
         traceSteps: out.traceSteps,
         assumptions: iso281Model.assumptions,
@@ -640,6 +657,9 @@ export function App() {
 
     if (activeDomain === 'spring') {
       const out = nswc11SpringsModel.calculate(springInput);
+      const lenUnit = isSi ? 'mm' : 'in';
+      const fmtLen = (inches: number) =>
+        isSi ? `${roundClean(inToMm(inches), 2)}` : `${roundClean(inches, 4)}`;
       return {
         moduleTitle: 'NSWC-11 Chapter 4 Mechanical Springs Predictor',
         modelVersion: nswc11SpringsModel.version,
@@ -647,13 +667,30 @@ export function App() {
         componentSpecs: [
           { parameter: 'Spring Geometry', symbol: 'Type', value: springInput.springType, unit: '' },
           { parameter: 'Material', symbol: 'Mat', value: springInput.materialName ?? 'Custom', unit: '' },
-          { parameter: 'Tensile Strength', symbol: 'Ts', value: springInput.tensileStrengthPsi.toLocaleString(), unit: 'psi' },
+          {
+            parameter: 'Tensile Strength',
+            symbol: 'Ts',
+            value: isSi
+              ? `${roundClean(psiToMpa(springInput.tensileStrengthPsi), 1)}`
+              : springInput.tensileStrengthPsi.toLocaleString(),
+            unit: isSi ? 'MPa' : 'psi',
+          },
           { parameter: 'Base Failure Rate', symbol: 'λsp,B', value: `${out.baseFailureRateLambdaB}`, unit: '/10⁶ hr' },
         ],
         inputs: [
-          { parameter: 'Wire / Thickness', symbol: 'Dw / t', value: `${springInput.wireDiameterIn} / ${springInput.thicknessIn}`, unit: 'in' },
-          { parameter: 'Coil / OD', symbol: 'Dc / OD', value: `${springInput.meanCoilDiameterIn} / ${springInput.odIn}`, unit: 'in' },
-          { parameter: 'Deflection', symbol: 'δ / f', value: `${springInput.deflectionIn}`, unit: 'in' },
+          {
+            parameter: 'Wire / Thickness',
+            symbol: 'Dw / t',
+            value: `${fmtLen(springInput.wireDiameterIn)} / ${fmtLen(springInput.thicknessIn)}`,
+            unit: lenUnit,
+          },
+          {
+            parameter: 'Coil / OD',
+            symbol: 'Dc / OD',
+            value: `${fmtLen(springInput.meanCoilDiameterIn)} / ${fmtLen(springInput.odIn)}`,
+            unit: lenUnit,
+          },
+          { parameter: 'Deflection', symbol: 'δ / f', value: fmtLen(springInput.deflectionIn), unit: lenUnit },
           { parameter: 'Cycle Rate', symbol: 'CR', value: `${springInput.cycleRateCpm}`, unit: 'cpm' },
           { parameter: 'Env / QC Factors', symbol: 'Cr, Cm', value: `${springInput.corrosiveFactorCR}, ${springInput.manufacturingFactorCM}`, unit: '—' },
         ],
@@ -672,28 +709,72 @@ export function App() {
 
     if (activeDomain === 'seal') {
       const out = nswc11SealsModel.calculate(sealInput);
+      const tempUnit = isSi ? '°C' : '°F';
+      const fmtTemp = (tempF: number) => `${roundClean(isSi ? fToC(tempF) : tempF, 1)}`;
       return {
         moduleTitle: 'NSWC-11 Chapter 3 Seals & Gaskets Predictor',
         modelVersion: nswc11SealsModel.version,
         componentName: sealInput.designation ?? sealInput.sealCategory,
         componentSpecs: [
           { parameter: 'Seal Category', symbol: 'Type', value: sealInput.sealCategory, unit: '' },
-          { parameter: 'Rated Temp', symbol: 'Tr', value: `${sealInput.ratedTempF}`, unit: '°F' },
-          { parameter: 'Seal Diameter', symbol: 'Dsl / d', value: `${sealInput.sealInnerDiameterIn}`, unit: 'in' },
+          { parameter: 'Rated Temp', symbol: 'Tr', value: fmtTemp(sealInput.ratedTempF), unit: tempUnit },
+          {
+            parameter: 'Seal Diameter',
+            symbol: 'Dsl / d',
+            value: isSi
+              ? `${roundClean(inToMm(sealInput.sealInnerDiameterIn), 2)}`
+              : `${roundClean(sealInput.sealInnerDiameterIn, 3)}`,
+            unit: isSi ? 'mm' : 'in',
+          },
           { parameter: 'Base Failure Rate', symbol: 'λse,B', value: `${out.baseFailureRateLambdaB}`, unit: '/10⁶ hr' },
         ],
         inputs: [
-          { parameter: 'Pressure Diff', symbol: 'ΔP', value: `${sealInput.pressureDiffPsi}`, unit: 'psi' },
-          { parameter: 'Allowable Leak', symbol: 'Qf', value: `${sealInput.allowableLeakageIn3Min}`, unit: 'in³/min' },
-          { parameter: 'Surface Finish', symbol: 'f', value: `${sealInput.surfaceFinishMicroIn}`, unit: 'µin RMS' },
-          { parameter: 'Operating Temp', symbol: 'To', value: `${sealInput.operatingTempF}`, unit: '°F' },
-          { parameter: 'Filter / Flow', symbol: 'Co / FR', value: `${sealInput.filterSizeMicrons}µm / ${sealInput.flowRateGpm}`, unit: 'GPM' },
+          {
+            parameter: 'Pressure Diff',
+            symbol: 'ΔP',
+            value: isSi
+              ? `${roundClean(psiToMpa(sealInput.pressureDiffPsi), 2)}`
+              : `${roundClean(sealInput.pressureDiffPsi, 1)}`,
+            unit: isSi ? 'MPa' : 'psi',
+          },
+          {
+            parameter: 'Allowable Leak',
+            symbol: 'Qf',
+            value: isSi
+              ? `${roundClean(in3MinToMlMin(sealInput.allowableLeakageIn3Min), 2)}`
+              : `${roundClean(sealInput.allowableLeakageIn3Min, 3)}`,
+            unit: isSi ? 'mL/min' : 'in³/min',
+          },
+          {
+            parameter: 'Surface Finish',
+            symbol: 'f',
+            value: isSi
+              ? `${roundClean(microInToMicroM(sealInput.surfaceFinishMicroIn), 3)}`
+              : `${roundClean(sealInput.surfaceFinishMicroIn, 1)}`,
+            unit: isSi ? 'µm Ra' : 'µin RMS',
+          },
+          { parameter: 'Operating Temp', symbol: 'To', value: fmtTemp(sealInput.operatingTempF), unit: tempUnit },
+          {
+            parameter: 'Filter / Flow',
+            symbol: 'Co / FR',
+            value: isSi
+              ? `${sealInput.filterSizeMicrons}µm / ${roundClean(gpmToLpm(sealInput.flowRateGpm), 2)}`
+              : `${sealInput.filterSizeMicrons}µm / ${roundClean(sealInput.flowRateGpm, 2)}`,
+            unit: isSi ? 'L/min' : 'GPM',
+          },
         ],
         outputs: [
           { parameter: 'Base Rate λse,B', symbol: 'λse,B', value: out.baseFailureRateLambdaB.toFixed(1), unit: '/10⁶ hr' },
           { parameter: 'Predicted λse', symbol: 'λse', value: out.failureRatePerMillionHours.toFixed(4), unit: '/10⁶ hr' },
           { parameter: 'Implied MTTF', symbol: 'MTTF', value: Math.round(out.impliedMeanHours).toLocaleString(), unit: 'hours' },
-          { parameter: 'Operating PV', symbol: 'PV', value: Math.round(out.operatingPvPsiFpm).toLocaleString(), unit: 'psi·fpm' },
+          {
+            parameter: 'Operating PV',
+            symbol: 'PV',
+            value: isSi
+              ? roundClean(pvImpToSi(out.operatingPvPsiFpm), 3).toString()
+              : Math.round(out.operatingPvPsiFpm).toLocaleString(),
+            unit: isSi ? 'MPa·m/s' : 'psi·fpm',
+          },
         ],
         traceSteps: out.traceSteps,
         assumptions: nswc11SealsModel.assumptions,
@@ -710,14 +791,40 @@ export function App() {
         componentName: fastenerInput.designation ?? fastenerInput.gradeId,
         componentSpecs: [
           { parameter: 'Grade / Class', symbol: 'Grade', value: fastenerInput.gradeId, unit: '' },
-          { parameter: 'Major Diameter', symbol: 'd', value: `${(fastenerInput.majorDiameterIn * 25.4).toFixed(2)}`, unit: 'mm' },
-          { parameter: 'Ult. Strength', symbol: 'UTS', value: `${fastenerInput.ultimateStrengthKpsi}`, unit: 'kpsi' },
+          {
+            parameter: 'Major Diameter',
+            symbol: 'd',
+            value: isSi
+              ? `${roundClean(inToMm(fastenerInput.majorDiameterIn), 2)}`
+              : `${roundClean(fastenerInput.majorDiameterIn, 4)}`,
+            unit: isSi ? 'mm' : 'in',
+          },
+          {
+            parameter: 'Ult. Strength',
+            symbol: 'UTS',
+            value: isSi
+              ? `${roundClean(psiToMpa(fastenerInput.ultimateStrengthKpsi * 1000), 1)}`
+              : `${roundClean(fastenerInput.ultimateStrengthKpsi, 1)}`,
+            unit: isSi ? 'MPa' : 'kpsi',
+          },
           { parameter: 'Base Failure Rate', symbol: 'λfb', value: out.baseFailureRateLambdaB.toFixed(3), unit: '/10⁶ hr' },
         ],
         inputs: [
           { parameter: 'Load Application', symbol: 'CL', value: `${fastenerInput.loadType} (${out.factors.CL.toFixed(2)}×)`, unit: '' },
-          { parameter: 'Assembly Torque', symbol: 'T', value: `${(fastenerInput.appliedTorqueInLb * 0.112985).toFixed(1)}`, unit: 'N·m' },
-          { parameter: 'Operating Temp', symbol: 'To', value: `${fastenerInput.operatingTempF}`, unit: '°F' },
+          {
+            parameter: 'Assembly Torque',
+            symbol: 'T',
+            value: isSi
+              ? `${roundClean(inLbfToNm(fastenerInput.appliedTorqueInLb), 2)}`
+              : `${roundClean(fastenerInput.appliedTorqueInLb, 1)}`,
+            unit: isSi ? 'N·m' : 'in·lb',
+          },
+          {
+            parameter: 'Operating Temp',
+            symbol: 'To',
+            value: `${roundClean(isSi ? fToC(fastenerInput.operatingTempF) : fastenerInput.operatingTempF, 1)}`,
+            unit: isSi ? '°C' : '°F',
+          },
           { parameter: 'Shock / Vib Factor', symbol: 'CI', value: out.factors.CI.toFixed(2), unit: '×' },
           { parameter: 'Thread Correction', symbol: 'CK', value: `${out.factors.CK.toFixed(1)} (${fastenerInput.threadProcess})`, unit: '×' },
         ],
@@ -736,6 +843,9 @@ export function App() {
 
     if (activeDomain === 'shaft') {
       const out = nswc11ShaftsModel.calculate(shaftInput);
+      const lenUnit = isSi ? 'mm' : 'in';
+      const fmtLen = (inches: number) =>
+        isSi ? `${roundClean(inToMm(inches), 2)}` : `${roundClean(inches, 4)}`;
       return {
         moduleTitle: 'NSWC-11 Chapter 20 Mechanical Shafts Predictor',
         modelVersion: nswc11ShaftsModel.version,
@@ -743,21 +853,52 @@ export function App() {
         componentSpecs: [
           { parameter: 'Material', symbol: 'Mat', value: shaftInput.materialName ?? 'Custom', unit: '' },
           { parameter: 'Surface Finish', symbol: 'Cf', value: `${shaftInput.surfaceFinish} (${out.factors.Cf.toFixed(3)}×)`, unit: '' },
-          { parameter: 'Small / Shoulder Dia', symbol: 'd / D', value: `${(shaftInput.smallDiameterIn * 25.4).toFixed(1)} / ${(shaftInput.largeDiameterIn * 25.4).toFixed(1)}`, unit: 'mm' },
+          {
+            parameter: 'Small / Shoulder Dia',
+            symbol: 'd / D',
+            value: `${fmtLen(shaftInput.smallDiameterIn)} / ${fmtLen(shaftInput.largeDiameterIn)}`,
+            unit: lenUnit,
+          },
           { parameter: 'Base Cycle Rate', symbol: 'λsh,B', value: out.baseFailureRatePerMillionCycles.toExponential(2), unit: '/10⁶ cyc' },
         ],
         inputs: [
-          { parameter: 'Transmitted Power', symbol: 'P / n', value: `${(shaftInput.transmittedHp * 0.7457).toFixed(1)} kW`, unit: `@ ${shaftInput.rpm} RPM` },
-          { parameter: 'Radial Unbalance', symbol: 'F', value: `${shaftInput.radialLoadLb.toFixed(0)}`, unit: 'lb' },
-          { parameter: 'Fillet Radius', symbol: 'r', value: `${(shaftInput.filletRadiusIn * 25.4).toFixed(2)}`, unit: 'mm' },
-          { parameter: 'Allowable Defl.', symbol: 'b', value: `${shaftInput.allowableDeflectionIn.toFixed(4)}`, unit: 'in' },
-          { parameter: 'Operating Temp', symbol: 'Tat', value: `${shaftInput.operatingTempF}`, unit: '°F' },
+          {
+            parameter: 'Transmitted Power',
+            symbol: 'P / n',
+            value: isSi
+              ? `${roundClean(hpToKw(shaftInput.transmittedHp), 2)} kW`
+              : `${roundClean(shaftInput.transmittedHp, 2)} HP`,
+            unit: `@ ${shaftInput.rpm} RPM`,
+          },
+          {
+            parameter: 'Radial Unbalance',
+            symbol: 'F',
+            value: isSi
+              ? `${roundClean(lbfToN(shaftInput.radialLoadLb), 1)}`
+              : `${roundClean(shaftInput.radialLoadLb, 1)}`,
+            unit: isSi ? 'N' : 'lb',
+          },
+          { parameter: 'Fillet Radius', symbol: 'r', value: fmtLen(shaftInput.filletRadiusIn), unit: lenUnit },
+          { parameter: 'Allowable Defl.', symbol: 'b', value: fmtLen(shaftInput.allowableDeflectionIn), unit: lenUnit },
+          {
+            parameter: 'Operating Temp',
+            symbol: 'Tat',
+            value: `${roundClean(isSi ? fToC(shaftInput.operatingTempF) : shaftInput.operatingTempF, 1)}`,
+            unit: isSi ? '°C' : '°F',
+          },
         ],
         outputs: [
           { parameter: 'Cyclic Rate λsh', symbol: 'λsh', value: out.failureRatePerMillionCycles.toExponential(2), unit: '/10⁶ cyc' },
           { parameter: 'Hourly Rate λhr', symbol: 'λhr', value: out.hourlyFailureRatePerMillionHr.toFixed(3), unit: '/10⁶ hr' },
           { parameter: 'Implied MTTF', symbol: 'MTTF', value: Math.round(out.impliedMeanHours).toLocaleString(), unit: 'hours' },
-          { parameter: 'Shear Stress Ss', symbol: 'Ss', value: Math.round(out.torsionalShearStressPsi).toLocaleString(), unit: 'psi' },
+          {
+            parameter: 'Shear Stress Ss',
+            symbol: 'Ss',
+            value: isSi
+              ? `${roundClean(psiToMpa(out.torsionalShearStressPsi), 2)}`
+              : Math.round(out.torsionalShearStressPsi).toLocaleString(),
+            unit: isSi ? 'MPa' : 'psi',
+          },
         ],
         traceSteps: out.traceSteps,
         assumptions: nswc11ShaftsModel.assumptions,
@@ -767,6 +908,9 @@ export function App() {
     }
 
     const out = nswc11GearsModel.calculate(gearInput);
+    const gearLoadUnit = isSi ? 'N' : 'lbs';
+    const fmtGearLoad = (lbs: number) =>
+      isSi ? `${roundClean(lbfToN(lbs), 1)}` : `${roundClean(lbs, 1)}`;
     return {
       moduleTitle: 'NSWC-11 Chapter 8 Gears & Splines Predictor',
       modelVersion: nswc11GearsModel.version,
@@ -774,14 +918,19 @@ export function App() {
       componentSpecs: [
         { parameter: 'Model Kind', symbol: 'Kind', value: gearInput.modelKind, unit: '' },
         { parameter: 'Design Speed', symbol: 'Vd', value: `${gearInput.designSpeedRpm}`, unit: 'RPM' },
-        { parameter: 'Design Load', symbol: 'Ld', value: `${gearInput.designLoadLbs}`, unit: 'lbs' },
+        { parameter: 'Design Load', symbol: 'Ld', value: fmtGearLoad(gearInput.designLoadLbs), unit: gearLoadUnit },
         { parameter: 'AGMA Service', symbol: 'Cgv', value: `${gearInput.agmaServiceFactorCGV}`, unit: '—' },
       ],
       inputs: [
         { parameter: 'Operating Speed', symbol: 'Vo', value: `${gearInput.operatingSpeedRpm}`, unit: 'RPM' },
-        { parameter: 'Operating Load', symbol: 'Lo', value: `${gearInput.operatingLoadLbs}`, unit: 'lbs' },
+        { parameter: 'Operating Load', symbol: 'Lo', value: fmtGearLoad(gearInput.operatingLoadLbs), unit: gearLoadUnit },
         { parameter: 'Misalignment', symbol: 'Ae', value: `${gearInput.misalignmentDeg.toFixed(3)}`, unit: 'deg' },
-        { parameter: 'Operating Temp', symbol: 'Tat', value: `${gearInput.operatingTempF}`, unit: '°F' },
+        {
+          parameter: 'Operating Temp',
+          symbol: 'Tat',
+          value: `${roundClean(isSi ? fToC(gearInput.operatingTempF) : gearInput.operatingTempF, 1)}`,
+          unit: isSi ? '°C' : '°F',
+        },
         {
           parameter: 'Viscosity Ratio',
           symbol: 'νo/νl',
@@ -800,7 +949,7 @@ export function App() {
       validation: out.validation,
       reference: activeReferences.gearRef,
     };
-  }, [activeDomain, isoInput, springInput, sealInput, gearInput, fastenerInput, shaftInput, activeReferences]);
+  }, [activeDomain, isoInput, springInput, sealInput, gearInput, fastenerInput, shaftInput, activeReferences, unitSystem]);
 
   const handleResetActiveDomain = useCallback(() => {
     if (activeDomain === 'bearing') {

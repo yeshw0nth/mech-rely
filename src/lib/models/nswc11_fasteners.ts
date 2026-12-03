@@ -126,6 +126,14 @@ export interface Nswc11FastenerOutput {
   traceSteps: TraceStep[];
 }
 
+function isPos(val: number): boolean {
+  return Number.isFinite(val) && val > 0;
+}
+
+function isNonNeg(val: number): boolean {
+  return Number.isFinite(val) && val >= 0;
+}
+
 function fmt(val: number, decimals = 4): string {
   if (!Number.isFinite(val)) return 'NaN';
   if (Math.abs(val) >= 10000) {
@@ -174,47 +182,63 @@ export function validateNswc11FastenerLimits(input: Nswc11FastenerInput): Valida
   const warnings: GuardrailMessage[] = [];
   const grade = getGradeSpec(input.gradeId);
 
-  if (!(input.majorDiameterIn > 0)) {
+  if (!isPos(input.majorDiameterIn)) {
     errors.push({
       code: 'ERR_FASTENER_DIA',
       severity: 'critical',
       title: 'Invalid Bolt Diameter (d)',
-      detail: 'Major bolt diameter d must be strictly greater than 0.',
+      detail: 'Major bolt diameter d must be finite and strictly greater than 0.',
     });
   }
-  if (!(input.threadsPerInch > 0) || input.majorDiameterIn - 0.9743 / input.threadsPerInch <= 0) {
+  if (!isPos(input.threadsPerInch) || input.majorDiameterIn - 0.9743 / input.threadsPerInch <= 0) {
     errors.push({
       code: 'ERR_FASTENER_TPI',
       severity: 'critical',
       title: 'Invalid Thread Pitch / Stress Area',
-      detail: 'Thread pitch must yield positive tensile stress area A_s (d > 0.9743 / N).',
+      detail: 'Thread pitch must be finite and yield positive tensile stress area A_s (d > 0.9743 / N).',
     });
   }
-  if (!(input.torqueCoefficientC > 0) || input.appliedTorqueInLb < 0) {
+  if (!isPos(input.effectiveLengthIn)) {
+    errors.push({
+      code: 'ERR_FASTENER_LENGTH',
+      severity: 'critical',
+      title: 'Invalid Effective Grip Length (L_E)',
+      detail: 'Effective fastener grip length L_E must be finite and > 0.',
+    });
+  }
+  if (!isPos(input.ultimateStrengthKpsi)) {
+    errors.push({
+      code: 'ERR_FASTENER_UTS',
+      severity: 'critical',
+      title: 'Invalid Ultimate Tensile Strength (UTS)',
+      detail: 'Fastener ultimate tensile strength must be finite and > 0 kpsi.',
+    });
+  }
+  if (!isPos(input.torqueCoefficientC) || !isNonNeg(input.appliedTorqueInLb)) {
     errors.push({
       code: 'ERR_FASTENER_TORQUE',
       severity: 'critical',
       title: 'Invalid Assembly Torque or Coefficient',
-      detail: 'Torque coefficient c must be > 0 and applied torque T >= 0.',
+      detail: 'Torque coefficient c must be > 0 and applied torque T must be finite and >= 0.',
     });
   }
-  if (input.operatingTempF <= -459.67) {
+  if (!Number.isFinite(input.operatingTempF) || input.operatingTempF <= -459.67) {
     errors.push({
       code: 'ERR_FASTENER_TEMP',
       severity: 'critical',
       title: 'Unphysical Operating Temperature',
-      detail: 'Operating temperature cannot be at or below absolute zero (-459.67 °F).',
+      detail: 'Operating temperature must be finite and above absolute zero (-459.67 °F).',
     });
   }
   if (
     input.customBaseFailureRatePerMillionHr !== undefined &&
-    !(input.customBaseFailureRatePerMillionHr > 0)
+    !isPos(input.customBaseFailureRatePerMillionHr)
   ) {
     errors.push({
       code: 'ERR_FASTENER_LAMBDA_B',
       severity: 'critical',
       title: 'Invalid Base Failure Rate',
-      detail: 'Custom base failure rate λ_F,B must be > 0.',
+      detail: 'Custom base failure rate λ_F,B must be finite and > 0.',
     });
   }
 
@@ -313,14 +337,14 @@ export function calculateNswc11Fasteners(input: Nswc11FastenerInput): Nswc11Fast
 
   if (!validation.valid) {
     return {
-      baseFailureRateLambdaB: NaN,
-      failureRatePerMillionHours: NaN,
-      impliedMeanHours: NaN,
-      tensileStressAreaIn2: NaN,
-      initialPreloadLb: NaN,
-      preloadStressKpsi: NaN,
+      baseFailureRateLambdaB: 0,
+      failureRatePerMillionHours: 0,
+      impliedMeanHours: 0,
+      tensileStressAreaIn2: 0,
+      initialPreloadLb: 0,
+      preloadStressKpsi: 0,
       proofLoadKpsi: grade.proofLoadKpsi,
-      proofUtilizationPercent: NaN,
+      proofUtilizationPercent: 0,
       dominantDriverLabel: 'Invalid Input',
       factors: { CSZ: 1, CL: 1, CT: 1, CI: 1, CK: 1 },
       validation,

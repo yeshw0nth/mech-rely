@@ -175,6 +175,14 @@ export interface Nswc11SpringOutput {
   traceSteps: TraceStep[];
 }
 
+function isPos(val: number): boolean {
+  return Number.isFinite(val) && val > 0;
+}
+
+function isNonNeg(val: number): boolean {
+  return Number.isFinite(val) && val >= 0;
+}
+
 function fmt(value: number, decimals = 4): string {
   if (!Number.isFinite(value)) return 'NaN';
   if (Math.abs(value) >= 10000) {
@@ -210,36 +218,36 @@ export function validateNswc11SpringLimits(input: Nswc11SpringInput): Validation
   const errors: GuardrailMessage[] = [];
   const warnings: GuardrailMessage[] = [];
 
-  if (!(input.tensileStrengthPsi > 0)) {
+  if (!isPos(input.tensileStrengthPsi)) {
     errors.push({
       code: 'ERR_SPRING_TS',
       severity: 'critical',
       title: 'Invalid Tensile Strength (T_S)',
-      detail: 'Tensile strength T_S must be greater than 0 lbs/in².',
+      detail: 'Tensile strength T_S must be finite and greater than 0 lbs/in².',
     });
   }
-  if (input.cycleRateCpm < 0) {
+  if (!isNonNeg(input.cycleRateCpm)) {
     errors.push({
       code: 'ERR_SPRING_CR',
       severity: 'critical',
       title: 'Invalid Cycle Rate (CR)',
-      detail: 'Spring cycle rate CR cannot be negative.',
+      detail: 'Spring cycle rate CR must be finite and non-negative.',
     });
   }
-  if (!(input.corrosiveFactorCR >= 1.0)) {
+  if (!Number.isFinite(input.corrosiveFactorCR) || input.corrosiveFactorCR < 1.0) {
     errors.push({
       code: 'ERR_SPRING_CORROSION',
       severity: 'critical',
       title: 'Invalid Corrosive Factor (C_R)',
-      detail: 'Per NSWC-11 Sec. 4.3.10, C_R is 1.0 when corrosion-protected or > 1.0.',
+      detail: 'Per NSWC-11 Sec. 4.3.10, C_R must be finite and >= 1.0.',
     });
   }
-  if (!(input.manufacturingFactorCM >= 1.0)) {
+  if (!Number.isFinite(input.manufacturingFactorCM) || input.manufacturingFactorCM < 1.0) {
     errors.push({
       code: 'ERR_SPRING_MFG',
       severity: 'critical',
       title: 'Invalid Manufacturing Factor (C_M)',
-      detail: 'Per NSWC-11 Sec. 4.3.11, C_M is 1.0 for acceptable QC or > 1.0.',
+      detail: 'Per NSWC-11 Sec. 4.3.11, C_M must be finite and >= 1.0.',
     });
   }
 
@@ -249,65 +257,65 @@ export function validateNswc11SpringLimits(input: Nswc11SpringInput): Validation
     input.springType === 'torsion';
 
   if (isHelical) {
-    if (!(input.wireDiameterIn > 0)) {
+    if (!isPos(input.wireDiameterIn)) {
       errors.push({
         code: 'ERR_SPRING_DW',
         severity: 'critical',
         title: 'Invalid Wire Diameter (D_W)',
-        detail: 'Wire diameter D_W must be > 0 inches.',
+        detail: 'Wire diameter D_W must be finite and > 0 inches.',
       });
     }
-    if (!(input.meanCoilDiameterIn > 0)) {
+    if (!isPos(input.meanCoilDiameterIn)) {
       errors.push({
         code: 'ERR_SPRING_DC',
         severity: 'critical',
         title: 'Invalid Mean Coil Diameter (D_C)',
-        detail: 'Mean coil diameter D_C must be > 0 inches.',
+        detail: 'Mean coil diameter D_C must be finite and > 0 inches.',
       });
     }
-    if (!(input.activeCoilsNa > 0)) {
+    if (!isPos(input.activeCoilsNa)) {
       errors.push({
         code: 'ERR_SPRING_NA',
         severity: 'critical',
         title: 'Invalid Active Coils (N_a)',
-        detail: 'Number of active coils N_a must be > 0.',
+        detail: 'Number of active coils N_a must be finite and > 0.',
       });
     }
     if (input.springType === 'torsion') {
-      if (!(input.modulusElasticityPsi > 0)) {
+      if (!isPos(input.modulusElasticityPsi)) {
         errors.push({
           code: 'ERR_SPRING_EM',
           severity: 'critical',
           title: 'Invalid Modulus of Elasticity (E_M)',
-          detail: 'Torsion springs require E_M > 0 lbs/in².',
+          detail: 'Torsion springs require finite E_M > 0 lbs/in².',
         });
       }
-      if (!(input.angularDeflectionRev > 0)) {
+      if (!isPos(input.angularDeflectionRev)) {
         errors.push({
           code: 'ERR_SPRING_THETA',
           severity: 'critical',
           title: 'Invalid Angular Deflection (θ)',
-          detail: 'Angular deflection θ must be > 0 revolutions.',
+          detail: 'Angular deflection θ must be finite and > 0 revolutions.',
         });
       }
     } else {
-      if (!(input.modulusRigidityPsi > 0)) {
+      if (!isPos(input.modulusRigidityPsi)) {
         errors.push({
           code: 'ERR_SPRING_GM',
           severity: 'critical',
           title: 'Invalid Modulus of Rigidity (G_M)',
-          detail: 'Compression/extension springs require G_M > 0 lbs/in².',
+          detail: 'Compression/extension springs require finite G_M > 0 lbs/in².',
         });
       }
-      if (!(input.deflectionIn > 0)) {
+      if (!isPos(input.deflectionIn)) {
         errors.push({
           code: 'ERR_SPRING_DEFLECTION',
           severity: 'critical',
           title: 'Invalid Spring Deflection',
-          detail: 'Deflection (L_1 - L_2) must be > 0 inches.',
+          detail: 'Deflection (L_1 - L_2) must be finite and > 0 inches.',
         });
       }
-      if (input.wireDiameterIn > 0 && input.meanCoilDiameterIn > 0) {
+      if (isPos(input.wireDiameterIn) && isPos(input.meanCoilDiameterIn)) {
         const r = input.meanCoilDiameterIn / input.wireDiameterIn;
         if (r <= 1.0) {
           errors.push({
@@ -320,28 +328,28 @@ export function validateNswc11SpringLimits(input: Nswc11SpringInput): Validation
       }
     }
   } else {
-    if (!(input.modulusElasticityPsi > 0)) {
+    if (!isPos(input.modulusElasticityPsi)) {
       errors.push({
         code: 'ERR_SPRING_EM',
         severity: 'critical',
         title: 'Invalid Modulus of Elasticity (E_M)',
-        detail: 'Washers, cantilever, and beam springs require E_M > 0 lbs/in².',
+        detail: 'Washers, cantilever, and beam springs require finite E_M > 0 lbs/in².',
       });
     }
-    if (!(input.thicknessIn > 0)) {
+    if (!isPos(input.thicknessIn)) {
       errors.push({
         code: 'ERR_SPRING_THICKNESS',
         severity: 'critical',
         title: 'Invalid Material Thickness (t)',
-        detail: 'Thickness t must be > 0 inches.',
+        detail: 'Thickness t must be finite and > 0 inches.',
       });
     }
-    if (!(input.deflectionIn > 0)) {
+    if (!isPos(input.deflectionIn)) {
       errors.push({
         code: 'ERR_SPRING_DEFLECTION',
         severity: 'critical',
         title: 'Invalid Deflection (f)',
-        detail: 'Deflection f must be > 0 inches.',
+        detail: 'Deflection f must be finite and > 0 inches.',
       });
     }
     if (
@@ -349,16 +357,16 @@ export function validateNswc11SpringLimits(input: Nswc11SpringInput): Validation
       input.springType === 'wave-washer' ||
       input.springType === 'belleville-washer'
     ) {
-      if (!(input.odIn > 0)) {
+      if (!isPos(input.odIn)) {
         errors.push({
           code: 'ERR_WASHER_OD',
           severity: 'critical',
           title: 'Invalid Washer Outside Diameter (OD)',
-          detail: 'Washer outside diameter OD must be > 0 inches.',
+          detail: 'Washer outside diameter OD must be finite and > 0 inches.',
         });
       }
       if (input.springType === 'belleville-washer') {
-        if (!(input.idIn > 0) || input.odIn <= input.idIn) {
+        if (!isPos(input.idIn) || input.odIn <= input.idIn) {
           errors.push({
             code: 'ERR_BELLEVILLE_RATIO',
             severity: 'critical',
@@ -367,20 +375,29 @@ export function validateNswc11SpringLimits(input: Nswc11SpringInput): Validation
           });
         }
       }
-      if (input.springType === 'wave-washer' && (input.numberOfWaves < 3 || input.numberOfWaves > 8)) {
-        warnings.push({
-          code: 'WARN_WAVE_COUNT_RANGE',
-          severity: 'warning',
-          title: 'Wave Count Outside Table 4-4 Range (3–8)',
-          detail: `NSWC-11 Table 4-4 tabulates N_W = 3..8 waves; entered N_W = ${input.numberOfWaves}.`,
-        });
+      if (input.springType === 'wave-washer') {
+        if (!isPos(input.numberOfWaves)) {
+          errors.push({
+            code: 'ERR_SPRING_WAVES',
+            severity: 'critical',
+            title: 'Invalid Wave Count (N_W)',
+            detail: 'Wave washer requires N_W > 0 waves (Table 4-4 covers N_W = 3..8).',
+          });
+        } else if (input.numberOfWaves < 3 || input.numberOfWaves > 8) {
+          warnings.push({
+            code: 'WARN_WAVE_COUNT_RANGE',
+            severity: 'warning',
+            title: 'Wave Count Outside Table 4-4 Range (3–8)',
+            detail: `NSWC-11 Table 4-4 tabulates N_W = 3..8 waves; entered N_W = ${input.numberOfWaves}.`,
+          });
+        }
       }
-    } else if (!(input.lengthIn > 0)) {
+    } else if (!isPos(input.lengthIn)) {
       errors.push({
         code: 'ERR_BEAM_LENGTH',
         severity: 'critical',
         title: 'Invalid Active Spring Length (L)',
-        detail: 'Cantilever/beam spring length L must be > 0 inches.',
+        detail: 'Cantilever/beam spring length L must be finite and > 0 inches.',
       });
     }
   }
@@ -470,6 +487,39 @@ export function validateNswc11SpringLimits(input: Nswc11SpringInput): Validation
         });
       }
     }
+    if (
+      (input.springType === 'curved-washer' ||
+        input.springType === 'wave-washer' ||
+        input.springType === 'belleville-washer') &&
+      (input.odIn < 0.6 || input.odIn > 3.5)
+    ) {
+      warnings.push({
+        code: 'WARN_WASHER_OD_RANGE',
+        severity: 'warning',
+        title: 'Washer OD Outside Fig. 4.17 Range (0.60–3.50 in)',
+        detail: `Washer OD = ${input.odIn} in extrapolates beyond Figure 4.17.`,
+      });
+    }
+    if (
+      (input.springType === 'cantilever' || input.springType === 'beam') &&
+      (input.lengthIn < 0.6 || input.lengthIn > 3.5)
+    ) {
+      warnings.push({
+        code: 'WARN_BEAM_LENGTH_RANGE',
+        severity: 'warning',
+        title: 'Active Length Outside Fig. 4.22 Range (0.60–3.50 in)',
+        detail: `Spring length L = ${input.lengthIn} in extrapolates beyond Figure 4.22.`,
+      });
+    }
+  }
+
+  if (input.tensileStrengthPsi < 110_000 || input.tensileStrengthPsi > 295_000) {
+    warnings.push({
+      code: 'WARN_SPRING_TS_RANGE',
+      severity: 'warning',
+      title: 'Tensile Strength Outside Table 4-3 Range (110–295 kpsi)',
+      detail: `T_S = ${(input.tensileStrengthPsi / 1000).toFixed(0)} kpsi extrapolates beyond Table 4-3 spring alloys.`,
+    });
   }
 
   if (input.cycleRateCpm > 500) {

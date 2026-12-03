@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   SEAL_CONTAMINANT_PRESETS,
   SEAL_FLUID_PRESETS,
@@ -66,6 +66,10 @@ export function SealCalculatorPanel({
     input.cNuOverride !== undefined
   );
 
+  useEffect(() => {
+    setUseFluidLookup(input.cNuOverride !== undefined);
+  }, [input.cNuOverride]);
+
   const output = useMemo(() => nswc11SealsModel.calculate(input), [input]);
 
   const isSi = unitSystem === 'si';
@@ -94,13 +98,19 @@ export function SealCalculatorPanel({
   }, [output.factors]);
 
   const matchedCatalogueId = useMemo(() => {
-    const match = seals.find(
-      (s) =>
+    const match = seals.find((s) => {
+      const targetDia = s.innerDiameterIn ?? s.shaftDiameterIn;
+      return (
         s.designation === input.designation &&
         Math.abs(s.pressureDiffPsi - input.pressureDiffPsi) < 1 &&
         Math.abs(s.ratedTempF - input.ratedTempF) < 1 &&
-        Math.abs(s.surfaceFinishMicroIn - input.surfaceFinishMicroIn) < 0.5
-    );
+        Math.abs(s.surfaceFinishMicroIn - input.surfaceFinishMicroIn) < 0.5 &&
+        (targetDia === undefined || Math.abs(targetDia - input.sealInnerDiameterIn) < 1e-3) &&
+        (s.allowableLeakageIn3Min === undefined ||
+          Math.abs(s.allowableLeakageIn3Min - input.allowableLeakageIn3Min) < 1e-4) &&
+        s.pvLimitPsiFpm === input.pvLimitPsiFpm
+      );
+    });
     return match ? match.id : 'custom';
   }, [seals, input]);
 
@@ -124,8 +134,8 @@ export function SealCalculatorPanel({
       pressureDiffPsi: s.pressureDiffPsi,
       surfaceFinishMicroIn: s.surfaceFinishMicroIn,
       allowableLeakageIn3Min: s.allowableLeakageIn3Min ?? input.allowableLeakageIn3Min,
-      unbalanceFactorK: s.balanceFactorK ?? input.unbalanceFactorK,
-      pvLimitPsiFpm: s.pvLimitPsiFpm ?? input.pvLimitPsiFpm,
+      unbalanceFactorK: s.balanceFactorK ?? 0.4,
+      pvLimitPsiFpm: s.pvLimitPsiFpm,
     });
   };
 
@@ -167,7 +177,11 @@ export function SealCalculatorPanel({
         <>
           <InspectorAccordion
             title="Geometry & Finish"
-            summary={`${input.sealCategory} · f=${input.surfaceFinishMicroIn} µin`}
+            summary={`${input.sealCategory} · f=${
+              isSi
+                ? `${roundClean(microInToMicroM(input.surfaceFinishMicroIn), 3)} µm`
+                : `${roundClean(input.surfaceFinishMicroIn, 1)} µin`
+            }`}
             defaultOpen={true}
           >
             <div>
@@ -320,6 +334,26 @@ export function SealCalculatorPanel({
                     onChange={(v) => onChangeInput({ ...input, rotationalSpeedRpm: v })}
                     unit="RPM"
                     step={100}
+                    min={0}
+                  />
+                  <UnitInput
+                    label={
+                      <>
+                        Linear V<sub>lin</sub>
+                      </>
+                    }
+                    value={
+                      isSi
+                        ? roundClean(input.surfaceSpeedFpm * 0.00508, 3)
+                        : roundClean(input.surfaceSpeedFpm, 1)
+                    }
+                    onChange={(v) =>
+                      onChangeInput({ ...input, surfaceSpeedFpm: isSi ? v / 0.00508 : v })
+                    }
+                    unit={isSi ? 'm/s' : 'ft/min'}
+                    step={isSi ? 0.1 : 10}
+                    min={0}
+                    tooltip="Used when rotational RPM = 0 (reciprocating linear seal duty: PV = ΔP · V_lin · k)."
                   />
                   <UnitInput
                     label={
@@ -337,6 +371,17 @@ export function SealCalculatorPanel({
                     }
                     unit={pvUnit}
                     step={isSi ? 0.5 : 5000}
+                    min={isSi ? 0.01 : 100}
+                  />
+                  <UnitInput
+                    label="Unbalance k"
+                    value={roundClean(input.unbalanceFactorK, 3)}
+                    onChange={(v) => onChangeInput({ ...input, unbalanceFactorK: v })}
+                    unit="ratio"
+                    step={0.05}
+                    min={0.4}
+                    max={1.0}
+                    tooltip="Seal balance / unbalance factor k (0.4 balanced – 1.0 unbalanced)."
                   />
                 </>
               )}

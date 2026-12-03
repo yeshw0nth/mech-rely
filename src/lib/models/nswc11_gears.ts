@@ -73,6 +73,14 @@ export interface Nswc11GearOutput {
   traceSteps: TraceStep[];
 }
 
+function isPos(val: number): boolean {
+  return Number.isFinite(val) && val > 0;
+}
+
+function isNonNeg(val: number): boolean {
+  return Number.isFinite(val) && val >= 0;
+}
+
 function fmt(value: number, decimals = 4): string {
   if (!Number.isFinite(value)) return 'NaN';
   if (Math.abs(value) >= 10000) {
@@ -93,76 +101,95 @@ export function validateNswc11GearLimits(input: Nswc11GearInput): ValidationResu
   const errors: GuardrailMessage[] = [];
   const warnings: GuardrailMessage[] = [];
 
-  if (!(input.operatingSpeedRpm > 0) || !(input.designSpeedRpm > 0)) {
+  if (!isPos(input.operatingSpeedRpm) || !isPos(input.designSpeedRpm)) {
     errors.push({
       code: 'ERR_GEAR_SPEED',
       severity: 'critical',
       title: 'Invalid Speed (V_o or V_d)',
-      detail: 'Operating speed V_o and design speed V_d must be > 0 RPM.',
+      detail: 'Operating speed V_o and design speed V_d must be finite and > 0 RPM.',
     });
   }
-  if (!(input.specViscosityLbMinIn2 > 0) || !(input.usedViscosityLbMinIn2 > 0)) {
+  if (!isPos(input.specViscosityLbMinIn2) || !isPos(input.usedViscosityLbMinIn2)) {
     errors.push({
       code: 'ERR_GEAR_VISC',
       severity: 'critical',
       title: 'Invalid Lubricant Viscosity',
-      detail: 'Specification viscosity ν_O and used viscosity ν_L must be > 0 lb-min/in².',
+      detail: 'Specification viscosity ν_O and used viscosity ν_L must be finite and > 0 lb-min/in².',
     });
   }
-  if (!(input.agmaServiceFactorCGV > 0)) {
+  if (!Number.isFinite(input.operatingTempF) || input.operatingTempF <= -459.67) {
+    errors.push({
+      code: 'ERR_GEAR_TEMP',
+      severity: 'critical',
+      title: 'Invalid Operating Temperature (T_AT)',
+      detail: 'Operating temperature must be finite and above absolute zero (-459.67 °F).',
+    });
+  }
+  if (!isPos(input.agmaServiceFactorCGV)) {
     errors.push({
       code: 'ERR_GEAR_CGV',
       severity: 'critical',
       title: 'Invalid AGMA Service Factor (C_GV)',
-      detail: 'AGMA service factor C_GV must be > 0.',
+      detail: 'AGMA service factor C_GV must be finite and > 0.',
     });
   }
 
   if (input.modelKind === 'gear') {
-    if (!(input.operatingLoadLbs > 0) || !(input.designLoadLbs > 0)) {
+    if (!isPos(input.operatingLoadLbs) || !isPos(input.designLoadLbs)) {
       errors.push({
         code: 'ERR_GEAR_LOAD',
         severity: 'critical',
         title: 'Invalid Gear Load (L_O or L_D)',
-        detail: 'Operating load L_O and design load L_D must be > 0 lbs.',
+        detail: 'Operating load L_O and design load L_D must be finite and > 0 lbs.',
       });
     }
-    if (input.misalignmentDeg < 0) {
+    if (!isNonNeg(input.misalignmentDeg)) {
       errors.push({
         code: 'ERR_GEAR_MISALIGN',
         severity: 'critical',
         title: 'Invalid Misalignment Angle',
-        detail: 'Misalignment angle A_E cannot be negative.',
+        detail: 'Misalignment angle A_E must be finite and non-negative.',
       });
     }
-    if (!(input.designLifeRevolutions > 0) && input.baseFailureRateOverridePerMillionHr === undefined) {
+    if (
+      input.baseFailureRateOverridePerMillionHr !== undefined &&
+      !isPos(input.baseFailureRateOverridePerMillionHr)
+    ) {
+      errors.push({
+        code: 'ERR_GEAR_LAMBDA_OVERRIDE',
+        severity: 'critical',
+        title: 'Invalid Base Failure Rate Override',
+        detail: 'Manufacturer base failure rate override must be finite and > 0.',
+      });
+    }
+    if (input.baseFailureRateOverridePerMillionHr === undefined && !isPos(input.designLifeRevolutions)) {
       errors.push({
         code: 'ERR_GEAR_LIFE',
         severity: 'critical',
         title: 'Invalid Design Life Revolutions',
-        detail: 'Design life revolutions must be > 0 (default 10^8 rev).',
+        detail: 'Design life revolutions must be finite and > 0 (default 10^8 rev).',
       });
     }
   } else {
     if (
-      !(input.splineLengthIn > 0) ||
-      !(input.splineDiameterIn > 0) ||
-      !(input.splineTorqueInLbs > 0) ||
-      !(input.toothHardnessPsi > 0)
+      !isPos(input.splineLengthIn) ||
+      !isPos(input.splineDiameterIn) ||
+      !isPos(input.splineTorqueInLbs) ||
+      !isPos(input.toothHardnessPsi)
     ) {
       errors.push({
         code: 'ERR_SPLINE_GEOM',
         severity: 'critical',
         title: 'Invalid Spline Geometry / Torque / Hardness',
-        detail: 'Spline length G_L, diameter G_D, torque G_T, and hardness G_B must all be > 0.',
+        detail: 'Spline length G_L, diameter G_D, torque G_T, and hardness G_B must all be finite and > 0.',
       });
     }
-    if (!(input.misalignmentDeg > 0)) {
+    if (!isPos(input.misalignmentDeg)) {
       errors.push({
         code: 'ERR_SPLINE_AE',
         severity: 'critical',
         title: 'Spline Misalignment Angle Must Be > 0',
-        detail: 'Canterbury-Lowther Eq. (8-12) has A_E^(-2.36), requiring A_E > 0.',
+        detail: 'Canterbury-Lowther Eq. (8-12) has A_E^(-2.36), requiring finite A_E > 0.',
       });
     }
   }
@@ -178,6 +205,25 @@ export function validateNswc11GearLimits(input: Nswc11GearInput): ValidationResu
       severity: 'warning',
       title: 'Speed Ratio Outside Fig. 8.6 Range (0.1–1.4)',
       detail: `V_o / V_d = ${speedRatio.toFixed(2)} extrapolates beyond Figure 8.6.`,
+    });
+  }
+
+  const viscRatio = input.specViscosityLbMinIn2 / input.usedViscosityLbMinIn2;
+  if (viscRatio < 0.1 || viscRatio > 2.0) {
+    warnings.push({
+      code: 'WARN_GEAR_VISC_RATIO',
+      severity: 'warning',
+      title: 'Viscosity Ratio Outside Fig. 8.9 Range (0.1–2.0)',
+      detail: `ν_O / ν_L = ${viscRatio.toFixed(2)} extrapolates beyond Figure 8.9.`,
+    });
+  }
+
+  if (input.operatingTempF < -50 || input.operatingTempF > 700) {
+    warnings.push({
+      code: 'WARN_GEAR_TEMP_RANGE',
+      severity: 'warning',
+      title: 'Temperature Outside Fig. 8.10 Range (-50 to 700 °F)',
+      detail: `T_AT = ${input.operatingTempF.toFixed(1)} °F extrapolates beyond Figure 8.10.`,
     });
   }
 
@@ -198,7 +244,15 @@ export function validateNswc11GearLimits(input: Nswc11GearInput): ValidationResu
         title: 'High Gear Load Ratio (L_O / L_D > 0.85)',
         detail: `C_GP scales as ((L_O / L_D) / 0.5)^4.69; small load increases sharply accelerate tooth fatigue.`,
       });
+    } else if (loadRatio < 0.1) {
+      warnings.push({
+        code: 'WARN_GEAR_LOW_LOAD',
+        severity: 'warning',
+        title: 'Gear Load Ratio Below Fig. 8.7 Plot (< 0.1)',
+        detail: `L_O / L_D = ${loadRatio.toFixed(3)} is below Figure 8.7 plotted domain (0.1–1.2).`,
+      });
     }
+
     if (input.misalignmentDeg > 2.2) {
       warnings.push({
         code: 'WARN_GEAR_MISALIGN_HIGH',
@@ -206,7 +260,21 @@ export function validateNswc11GearLimits(input: Nswc11GearInput): ValidationResu
         title: 'Misalignment Above Fig. 8.8 Plot (> 2.2°)',
         detail: `A_E = ${input.misalignmentDeg}° exceeds Figure 8.8 plotted range (0.4°–2.2°).`,
       });
+    } else if (input.misalignmentDeg < 0.4) {
+      warnings.push({
+        code: 'WARN_GEAR_MISALIGN_LOW',
+        severity: input.misalignmentDeg === 0 ? 'warning' : 'info',
+        title:
+          input.misalignmentDeg === 0
+            ? 'Zero Misalignment Yields C_GA = 0 (λ_G = 0)'
+            : 'Misalignment Below Fig. 8.8 Plot (< 0.4°)',
+        detail:
+          input.misalignmentDeg === 0
+            ? 'Eq. (8-7) evaluates (0/0.006)^2.36 = 0; practical gearboxes exhibit residual mesh misalignment (Fig. 8.8 begins at 0.4°).'
+            : `A_E = ${input.misalignmentDeg}° is below Figure 8.8 plotted range (0.4°–2.2°).`,
+      });
     }
+
     if (input.baseFailureRateOverridePerMillionHr === undefined) {
       warnings.push({
         code: 'INFO_GEAR_UNIT_FIX',

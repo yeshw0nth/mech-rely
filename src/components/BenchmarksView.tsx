@@ -334,6 +334,230 @@ const VERIFIED_BENCHMARKS: BenchmarkDefinition[] = [
       };
     },
   },
+  {
+    id: 'bm-8-nswc-spring-belleville',
+    domain: 'spring',
+    name: '8. Belleville Disk Spring Washer (High Cycle Rate)',
+    standardRef: 'NSWC-11 Ch. 4 Sec. 4.8 (Eq. 4-15)',
+    inputSummary: (
+      <span>
+        E<sub>M</sub>=30 Mpsi, T<sub>S</sub>=220 kpsi, OD=1.5 in, ID=0.75 in, t=0.06 in, f=0.03 in, CR=600 cpm, C<sub>R</sub>=1.1
+      </span>
+    ),
+    expectedValue: 11.7023,
+    unit: (
+      <span>
+        failures / 10<sup>6</sup> hr
+      </span>
+    ),
+    run: () => {
+      const input: Nswc11SpringInput = {
+        designation: 'NSWC-11 Ch. 4 Benchmark Belleville Disk',
+        springType: 'belleville-washer',
+        materialName: 'Hard Drawn Steel',
+        modulusRigidityPsi: 11_500_000,
+        modulusElasticityPsi: 30_000_000,
+        tensileStrengthPsi: 220_000,
+        wireDiameterIn: 0.08,
+        meanCoilDiameterIn: 0.6,
+        activeCoilsNa: 8,
+        deflectionIn: 0.03,
+        angularDeflectionRev: 0.25,
+        thicknessIn: 0.06,
+        odIn: 1.5,
+        idIn: 0.75,
+        numberOfWaves: 4,
+        lengthIn: 1.5,
+        cycleRateCpm: 600,
+        corrosiveFactorCR: 1.1,
+        manufacturingFactorCM: 1.0,
+      };
+      const out = nswc11SpringsModel.calculate(input);
+      return {
+        calculated: out.failureRatePerMillionHours,
+        input,
+        formulaTex: String.raw`\lambda_{SP} = 2.6 \cdot 1.166(C_E) \cdot 13.824(C_t) \cdot 0.262(C_D) \cdot 0.644(C_Y) \cdot 0.162(C_f) \cdot 0.962(C_S) \cdot 8.0(C_{CS}) \cdot 1.1 = 11.7023`,
+      };
+    },
+  },
+  {
+    id: 'bm-9-nswc-seal-mech',
+    domain: 'seal',
+    name: '9. Mechanical Face Pump Seal (PV Contact Duty)',
+    standardRef: 'NSWC-11 Ch. 3 Sec. 3.4 (Eq. 3-16)',
+    inputSummary: (
+      <span>
+        ΔP=400 psi, d=2.0 in, 3600 RPM, k=0.45, PV<sub>DS</sub>=200k, Q<sub>f</sub>=0.06, C<sub>o</sub>=10 µm, FR=8 GPM
+      </span>
+    ),
+    expectedValue: 1.0126,
+    unit: (
+      <span>
+        failures / 10<sup>6</sup> hr
+      </span>
+    ),
+    run: () => {
+      const input: Nswc11SealInput = {
+        designation: 'NSWC-11 Ch. 3 Benchmark Mechanical Seal',
+        sealCategory: 'mechanical',
+        pressureDiffPsi: 400,
+        allowableLeakageIn3Min: 0.06,
+        sealInnerDiameterIn: 2.0,
+        gasketLengthIn: 4.0,
+        gasketWidthIn: 0.5,
+        meyerHardnessPsi: 60000,
+        contactStressPsi: 50000,
+        surfaceFinishMicroIn: 10,
+        fluidViscosityLbMinIn2: 2e-8,
+        ratedTempF: 350,
+        operatingTempF: 200,
+        filterSizeMicrons: 10,
+        flowRateGpm: 8,
+        particleFactorN10: 0.017,
+        rotationalSpeedRpm: 3600,
+        surfaceSpeedFpm: 0,
+        unbalanceFactorK: 0.45,
+        designPvPsiFpm: 200000,
+      };
+      const out = nswc11SealsModel.calculate(input);
+      return {
+        calculated: out.failureRatePerMillionHours,
+        input,
+        formulaTex: String.raw`PV = \tfrac{\pi}{12}(400)(2)(3600)(0.45) = 339{,}292 \Rightarrow \lambda_{SE} = 22.8 \cdot 0.9167(C_Q) \cdot 1.0(C_F) \cdot 0.21(C_T) \cdot 0.136(C_N) \cdot 1.6965(C_{PV}) = 1.0126`,
+      };
+    },
+  },
+  {
+    id: 'bm-10-nswc-spline',
+    domain: 'gear',
+    name: '10. Involute Spline Coupling (Hourly Equivalent Rate)',
+    standardRef: 'NSWC-11 Ch. 8 Sec. 8.5 (Eqs. 8-11..8-13)',
+    inputSummary: (
+      <span>
+        G<sub>D</sub>=0.75 in, G<sub>L</sub>=0.75 in, T=50,000 in·lb, G<sub>B</sub>=120 kpsi, A<sub>E</sub>=1.5°, 1500 RPM, C<sub>GV</sub>=1.25
+      </span>
+    ),
+    expectedValue: 0.8928,
+    unit: (
+      <span>
+        failures / 10<sup>6</sup> hr
+      </span>
+    ),
+    run: () => {
+      const input: Nswc11GearInput = {
+        designation: 'NSWC-11 Ch. 8 Benchmark Involute Spline',
+        modelKind: 'spline',
+        operatingSpeedRpm: 1500,
+        designSpeedRpm: 1500,
+        operatingLoadLbs: 1000,
+        designLoadLbs: 1000,
+        misalignmentDeg: 1.5,
+        specViscosityLbMinIn2: 2e-8,
+        usedViscosityLbMinIn2: 2e-8,
+        operatingTempF: 180,
+        agmaServiceFactorCGV: 1.25,
+        designLifeRevolutions: 1e8,
+        splineLengthIn: 0.75,
+        splineDiameterIn: 0.75,
+        splineTorqueInLbs: 50000,
+        toothHardnessPsi: 120000,
+      };
+      const out = nswc11GearsModel.calculate(input);
+      return {
+        calculated: out.hourlyFailureRatePerMillionHr,
+        input,
+        formulaTex: String.raw`\phi = 4910.6,\;\theta = 2.601\times 10^{11}\text{ rev} \Rightarrow \lambda_{GS} = 9.92\times 10^{-6}\;/10^6\text{ rev} \;\Rightarrow\; 0.8928\;/10^6\text{ hr}`,
+      };
+    },
+  },
+  {
+    id: 'bm-11-nswc-fastener-bend',
+    domain: 'fastener',
+    name: '11. High-Temp Cut-Thread Alloy Bolt (ISO 10.9 M12, Bending)',
+    standardRef: 'NSWC-11 Ch. 16 (Eqs. 16-6, 16-7, Tables 16-5..8)',
+    inputSummary: (
+      <span>
+        ISO 10.9 M12×1.75 (0.472 in), T=840.8 in·lb, Bending, Cut, Heavy Impact/High Vib, T<sub>O</sub>=700 °F
+      </span>
+    ),
+    expectedValue: 1.3605,
+    unit: (
+      <span>
+        failures / 10<sup>6</sup> hr
+      </span>
+    ),
+    run: () => {
+      const input: Nswc11FastenerInput = {
+        designation: 'NSWC-11 Ch. 16 High-Temp Cut-Thread Bolt',
+        gradeId: 'iso-10.9',
+        majorDiameterIn: 12 / 25.4,
+        threadsPerInch: 25.4 / 1.75,
+        effectiveLengthIn: 50 / 25.4,
+        appliedTorqueInLb: 840.8211,
+        torqueCoefficientC: 0.2,
+        operatingTempF: 700,
+        ultimateStrengthKpsi: 151,
+        loadType: 'bending',
+        impactCategory: 'heavy',
+        vibrationMode: 'high',
+        threadProcess: 'cut',
+        useTableStandardSize: false,
+      };
+      const out = nswc11FastenersModel.calculate(input);
+      return {
+        calculated: out.failureRatePerMillionHours,
+        input,
+        formulaTex: String.raw`\lambda_F = 0.072 \cdot 1.0632(C_{SZ}) \cdot 1.0(C_L) \cdot 1.8710(C_T) \cdot 2.50(C_I) \cdot 3.8(C_K) = 1.3605`,
+      };
+    },
+  },
+  {
+    id: 'bm-12-nswc-shaft-grooved',
+    domain: 'shaft',
+    name: '12. Grooved Alloy Compressor Shaft at 400 °F (Stepped)',
+    standardRef: 'NSWC-11 Ch. 20 (Table 20-4, Eqs. 20-5, 20-8, 20-9)',
+    inputSummary: (
+      <span>
+        4140 Steel (Ground, 140 kpsi), d=1.5 in, D=2.0 in, r=0.2 in, h=0.15 in, 3000 RPM, F=400 lb, 400 °F
+      </span>
+    ),
+    expectedValue: 9.8166,
+    unit: (
+      <span>
+        failures / 10<sup>6</sup> hr
+      </span>
+    ),
+    run: () => {
+      const input: Nswc11ShaftInput = {
+        designation: 'NSWC-11 Ch. 20 Benchmark Grooved Alloy Shaft',
+        materialName: 'Alloy Steel (AISI 4140 / EN24)',
+        surfaceFinish: 'ground',
+        applicationKind: 'compressor',
+        tensileStrengthKpsi: 140,
+        modulusElasticityMpsi: 30,
+        designCycles: 1e8,
+        transmittedHp: 40,
+        rpm: 3000,
+        radialLoadLb: 400,
+        allowableDeflectionIn: 0.025,
+        primaryLengthIn: 5.0,
+        smallDiameterIn: 1.5,
+        shoulderLengthIn: 5.0,
+        largeDiameterIn: 2.0,
+        filletRadiusIn: 0.2,
+        operatingTempF: 400,
+        hasGrooves: true,
+        grooveDepthIn: 0.15,
+        grooveRadiusIn: 0.15,
+      };
+      const out = nswc11ShaftsModel.calculate(input);
+      return {
+        calculated: out.hourlyFailureRatePerMillionHr,
+        input,
+        formulaTex: String.raw`\lambda_{SH} = 0.01 \cdot 0.89(C_f) \cdot 1.3871(C_T) \cdot 0.001725(C_{DY}) \cdot (1.1645+1.40) \Rightarrow 9.8166\;/10^6\text{ hr}`,
+      };
+    },
+  },
 ];
 
 export function BenchmarksView({ onLoadBenchmark }: BenchmarksViewProps) {
@@ -366,7 +590,7 @@ export function BenchmarksView({ onLoadBenchmark }: BenchmarksViewProps) {
         <div>
           <h2 className="text-base font-semibold text-[#0F172A] flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#15803D]" />
-            Live Verification Benchmarks (7 Textbook &amp; NSWC-11 Examples)
+            Live Verification Benchmarks (12 Textbook &amp; NSWC-11 Examples)
           </h2>
           <p className="text-xs text-slate-600 mt-1">
             Executed live against <code className="font-mono">src/lib/models/</code> on load
