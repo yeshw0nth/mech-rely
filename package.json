@@ -10,10 +10,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@types/katex": "^0.16.8",
+    "@types/three": "^0.187.0",
+    "katex": "^0.19.1",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "recharts": "^2.15.1"
+    "recharts": "^2.15.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",

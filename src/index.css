@@ -9,11 +9,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Solid Material/Fluent-style slider without gradients or shadows */
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  background: #E2E8F0;
-  height: 6px;
+  background: #E2E6EC;
+  height: 4px;
   border-radius: 9999px;
   outline: none;
 }
@@ -21,32 +22,40 @@ input[type="range"] {
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 9999px;
-  background: #2563EB;
+  background: #1D4ED8;
   border: 2px solid #FFFFFF;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;
   transition: transform 0.12s ease, background-color 0.12s ease;
 }
 
 input[type="range"]::-webkit-slider-thumb:hover {
   transform: scale(1.1);
+  background: #1E40AF;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
   background: #1D4ED8;
+  border: 2px solid #FFFFFF;
+  cursor: pointer;
 }
 
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #F1F5F9;
+  background: #F0F2F5;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
+  background: #CBD2DC;
   border-radius: 9999px;
 }
 
@@ -84,13 +93,17 @@ input[type="range"]::-webkit-slider-thumb:hover {
     page-break-inside: avoid;
   }
 
-  .print-page-break {
-    break-before: page;
-    page-break-before: always;
-  }
-
   .print-shell-reset {
     margin-left: 0 !important;
     padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .print-scroll-reset {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
   }
 }

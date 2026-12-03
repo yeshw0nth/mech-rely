@@ -273,5 +273,45 @@
       "[VERIFY] Eq. (8-11) defines lambda_GS in failures/million revolutions, whereas Eq. (8-13) multiplies by gear operating-hour factors without stating an RPM * 60 conversion to failures/million operating hours.",
       "[VERIFY] Text below Eq. (8-13) on p. 8-13 misprints 'GGV' instead of 'CGV'; G_B (Brinell tooth hardness) is specified in lbs/in^2 rather than standard HB units."
     ]
+  },
+  {
+    "id": "fasteners-threaded",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 16, Revision B)",
+    "chapter": "Chapter 16: Threaded Fasteners",
+    "section": "Section 16.4 (Equations 16-6 to 16-9)",
+    "equationLatex": "\\lambda_F = \\lambda_{F,B} \\cdot C_{SZ} \\cdot C_L \\cdot C_T \\cdot C_I \\cdot C_K, \\quad C_T = \\frac{460 + T_O}{620}\\;(T_O > 160^\\circ\\text{F})",
+    "assumptions": [
+      "Covers externally and internally threaded fasteners (bolts, screws, studs, nuts, and tapped inserts); rivets and pins are covered separately in Chapter 23.",
+      "Preload induced by assembly torque T = d * F_i * c (Eq. 16-1) must exceed external joint loads; thermal preload compensation (Eq. 16-2) is required above 400 deg F.",
+      "When Table 16-5 is used for a standard fastener grade/class (SAE, ISO, ASTM), the size multiplying factor is set to C_SZ = 1.0.",
+      "Observation that ~85% of bolt fatigue failures initiate at thread stress risers and ~15% under the head-to-shank fillet underlies Table 16-8 (C_K)."
+    ],
+    "limits": [
+      "Table 16-5 covers SAE 1, 2, 4, 5, 7, 8, ISO 4.6/5.8/8.8/10.9, ASTM A325, A354 (BB/BC/BD), and A490 across 0.25 to 4.0 in ([VERIFY] overlap at 3/4, 1, and 1.5 in boundaries; ISO classes list inch diameters and kpsi proof loads).",
+      "Eq. (16-7) C_SZ = (0.370*d/0.3)^(-0.1133) applies only for bending/torsion when d <= 2 in adjusting raw S-N test data ([VERIFY] negative exponent reduces failure rate as diameter increases, opposite to prose stating larger parts have higher failure probability).",
+      "Table 16-6 C_L assigns 1.09 to Axial (sigma_T,ult <= 220 kpsi), 1.00 to Axial (> 220 kpsi) and Bending, and 1.72 to Torsion/Shear ([VERIFY] conflicts with p. 16-15 prose stating Table 16-5 already assumes axial loading).",
+      "Eq. (16-9) temperature factor C_T applies to steel fasteners above 160 deg F (C_T = 1.0 for T_O <= 160 deg F); Fig. 16.2 K_SR stress relaxation applies primarily >= 600 deg F; electroplated steels > 160 ksi face hydrogen embrittlement.",
+      "[VERIFY] Table 16-8 lists C_K only for SAE Grades 0-2 and 4-8 (omits Grade 3); Eqs. (16-4)/(16-5) use T_O directly rather than (T_O - 70 F); Table 16-4 misprints 'ASTN A325'."
+    ]
+  },
+  {
+    "id": "shafts",
+    "standardTitle": "NSWC-11: Handbook of Reliability Prediction Procedures for Mechanical Equipment (Chapter 20, Revision C)",
+    "chapter": "Chapter 20: Shafts",
+    "section": "Section 20.4 (Equations 20-3 to 20-10)",
+    "equationLatex": "\\lambda_{SH} = \\lambda_{SH,B} \\cdot C_f \\cdot C_T \\cdot C_{DY} \\cdot C_{SC}, \\quad \\lambda_{SH,B} = \\frac{1}{N}, \\quad C_{SC} = C_{SC,R} + C_{SC,G}",
+    "assumptions": [
+      "Applies to rotating circular shafts and spindles transmitting constant rotational torque (Eq. 20-1) under completely reversed bending loads; large reciprocating loads (piston engines/compressors) require separate adjustment.",
+      "Shafts are typically designed for infinite fatigue life above 10^6 cycles (ferrous endurance limit) or 10^8 cycles (nonferrous S-N reference), so their failure rate is much lower than mounted seals (~8x lower) and bearings (~3x lower).",
+      "Torsional shear stress follows S_s = 16*T / (pi*d^3) (Eq. 20-2) and operating speed must avoid critical shaft whirling speeds.",
+      "Shaft groove stress concentration C_SC,G = 1.0 when no grooves exist along shaft sections."
+    ],
+    "limits": [
+      "[VERIFY] CRITICAL UNIT DISCREPANCY: Eq. (20-4) defines lambda_SH,B = 1/N in failures/million cycles, whereas raw cycles N (e.g. 10^8) yields failures/cycle unless N is entered in millions of cycles (per Fig. 20.1 'N, Cycles x 10^6') or multiplied by 10^6; symbol N is also overloaded for RPM (Eq. 20-1) and section length (Eq. 20-8).",
+      "Table 20-3 C_f surface finish equations evaluate tensile strength T_S in kpsi across polished/ground/hot-rolled/machined/forged finishes ([VERIFY] formulas match Marin k_a <= 1.0 without inversion, predicting lower failure rates for rougher finishes than polished).",
+      "Eq. (20-5) C_T = (460 + T_AT)/620 applies for T_AT > 160 deg F (C_T = 1.0 for T_AT <= 160 deg F); equation numbering skips Eq. (20-6).",
+      "Eq. (20-8) C_DY sums stepped-section stiffness terms L_i^3 / I_i using allowable bending b = 0.007-0.025 in (Table 20-6; default 0.007 in) and Table 20-5 modulus E in mpsi ([VERIFY] convert to lbs/in^2; empirical prefactor 0.0043 calibration is unstated).",
+      "Eq. (20-10) C_SC,R requires fillet radius r > 0 and transitioned diameter d > 0 ([VERIFY] Fig. 20.2 draws D_L < D_M opposite to p. 20-8 text; Table 20-4 misprints 'SSC,G for Shaft Groves' and leaves 3 cells blank; additive Eq. 20-9 yields C_SC = 2.0 at nominal 1.0 + 1.0)."
+    ]
   }
 ]

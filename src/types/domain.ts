@@ -1,11 +1,23 @@
 import type { BearingKind, Iso281Input } from '../lib/models/iso281';
+import type {
+  FastenerImpactCategory,
+  FastenerLoadType,
+  FastenerThreadProcess,
+  FastenerVibrationMode,
+  Nswc11FastenerInput,
+} from '../lib/models/nswc11_fasteners';
 import type { Nswc11GearInput } from '../lib/models/nswc11_gears';
 import type { Nswc11SealInput } from '../lib/models/nswc11_seals';
+import type {
+  Nswc11ShaftInput,
+  ShaftApplicationKind,
+  ShaftSurfaceFinish,
+} from '../lib/models/nswc11_shafts';
 import type { Nswc11SpringInput } from '../lib/models/nswc11_springs';
 
 export type NavTab = 'calculator' | 'catalogue' | 'references' | 'benchmarks' | 'history';
 
-export type ActiveModelDomain = 'bearing' | 'spring' | 'seal' | 'gear';
+export type ActiveModelDomain = 'bearing' | 'spring' | 'seal' | 'gear' | 'fastener' | 'shaft';
 
 export interface BearingComponent {
   id: string;
@@ -80,11 +92,61 @@ export interface GearComponent {
   notes: string;
 }
 
+export interface FastenerComponent {
+  id: string;
+  designation: string;
+  category: 'fastener';
+  applicationTag: string;
+  subType: string;
+  referenceModelId: string;
+  gradeId: string;
+  diameterMm: number;
+  pitchMm: number;
+  lengthMm: number;
+  torqueNm: number;
+  torqueCoeffC: number;
+  operatingTempF: number;
+  ultimateStrengthKpsi: number;
+  loadType: FastenerLoadType;
+  impactCategory: FastenerImpactCategory;
+  vibrationMode: FastenerVibrationMode;
+  threadProcess: FastenerThreadProcess;
+  notes: string;
+}
+
+export interface ShaftComponent {
+  id: string;
+  designation: string;
+  category: 'shaft';
+  applicationTag: string;
+  subType: string;
+  referenceModelId: string;
+  materialName: string;
+  surfaceFinish: ShaftSurfaceFinish;
+  applicationKind: ShaftApplicationKind;
+  tensileStrengthKpsi: number;
+  modulusElasticityMpsi: number;
+  designCycles: number;
+  powerKw: number;
+  rpm: number;
+  radialLoadN: number;
+  allowableDeflectionMm: number;
+  primaryLengthMm: number;
+  smallDiameterMm: number;
+  shoulderLengthMm: number;
+  largeDiameterMm: number;
+  filletRadiusMm: number;
+  operatingTempF: number;
+  notes: string;
+}
+
 export interface ComponentCatalog {
   bearings: BearingComponent[];
   springs: SpringComponent[];
   seals: SealComponent[];
   gears: GearComponent[];
+  fasteners: FastenerComponent[];
+  shafts: ShaftComponent[];
 }
 
 export interface ReferenceModelEntry {
@@ -101,7 +163,9 @@ export type AnyModelInput =
   | Iso281Input
   | Nswc11SpringInput
   | Nswc11SealInput
-  | Nswc11GearInput;
+  | Nswc11GearInput
+  | Nswc11FastenerInput
+  | Nswc11ShaftInput;
 
 export interface HistoryEntry {
   id: string;

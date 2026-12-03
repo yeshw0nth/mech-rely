@@ -1,5 +1,6 @@
 import type { TraceStep, ValidationResult } from '../lib/models/types';
 import type { ReferenceModelEntry } from '../types/domain';
+import { MathFormula, traceStringToLatex } from './ui/MathFormula';
 
 export interface PrintReportRow {
   parameter: string;
@@ -28,10 +29,10 @@ export function PrintReportHeader({ data }: { data: PrintReportData }) {
       <div className="border-b-2 border-slate-900 pb-3 flex items-start justify-between gap-4">
         <div>
           <div className="text-[10px] font-mono uppercase tracking-widest text-slate-600">
-            Department of Mechanical Engineering · Capstone Reliability Audit
+            Department of Mechanical Engineering · Reliability Verification Sheet
           </div>
           <h1 className="text-xl font-bold text-slate-900 mt-0.5">
-            MECH-RELY Lite — Mechanical Reliability Engineering Report
+            MECH-RELY — Mechanical Reliability Engineering Report
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">
             {data.moduleTitle} · Model v{data.modelVersion} · Offline Deterministic Solver
@@ -48,7 +49,7 @@ export function PrintReportHeader({ data }: { data: PrintReportData }) {
 
       {/* Component Specs + Inputs & Units */}
       <div className="grid grid-cols-2 gap-4 print-avoid-break">
-        <div className="border border-slate-300 rounded-lg p-3">
+        <div className="border border-slate-300 rounded p-3">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-2">
             1. Component Specifications
           </h2>
@@ -67,7 +68,7 @@ export function PrintReportHeader({ data }: { data: PrintReportData }) {
           </table>
         </div>
 
-        <div className="border border-slate-300 rounded-lg p-3">
+        <div className="border border-slate-300 rounded p-3">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-2">
             2. Operating Inputs &amp; Units
           </h2>
@@ -88,7 +89,7 @@ export function PrintReportHeader({ data }: { data: PrintReportData }) {
       </div>
 
       {/* Computed Results Summary */}
-      <div className="border border-slate-300 rounded-lg p-3 print-avoid-break">
+      <div className="border border-slate-300 rounded p-3 print-avoid-break">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-2">
           3. Computed Reliability Summary &amp; Guardrail Status
         </h2>
@@ -117,7 +118,7 @@ export function PrintReportHeader({ data }: { data: PrintReportData }) {
       </div>
 
       <div className="text-[11px] font-bold uppercase tracking-wider text-slate-700 pt-1">
-        4. Engineering Envelope &amp; Sensitivity Chart
+        4. Engineering Envelope &amp; Factor Profile
       </div>
     </section>
   );
@@ -126,10 +127,10 @@ export function PrintReportHeader({ data }: { data: PrintReportData }) {
 export function PrintReportFooter({ data }: { data: PrintReportData }) {
   return (
     <section className="print-only space-y-4 mt-5 text-slate-900">
-      {/* Glass-Box Substituted Equations */}
-      <div className="border border-slate-300 rounded-lg p-3 print-avoid-break">
+      {/* Substituted Calculation Sheet */}
+      <div className="border border-slate-300 rounded p-3 print-avoid-break">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-2">
-          5. Glass-Box Substituted Equations (Examiner Verification Audit)
+          5. Calculation Sheet (Examiner Verification Audit)
         </h2>
         <table className="w-full text-[10.5px] border-collapse">
           <thead>
@@ -145,9 +146,13 @@ export function PrintReportFooter({ data }: { data: PrintReportData }) {
               <tr key={s.stepNumber}>
                 <td className="py-1.5 pr-2 font-mono font-bold">{s.stepNumber}</td>
                 <td className="py-1.5 pr-2 font-semibold">{s.label}</td>
-                <td className="py-1.5 pr-2 font-mono">
-                  <div className="text-slate-500">{s.formulaSymbolic}</div>
-                  <div>{s.formulaSubstituted}</div>
+                <td className="py-1.5 pr-2 space-y-1">
+                  <div className="text-slate-600">
+                    <MathFormula inline tex={traceStringToLatex(s.formulaSymbolic)} />
+                  </div>
+                  <div className="text-slate-900">
+                    <MathFormula inline tex={traceStringToLatex(s.formulaSubstituted)} />
+                  </div>
                 </td>
                 <td className="py-1.5 font-mono font-bold text-right whitespace-nowrap tabular-nums">
                   {s.resultFormatted} {s.unit}
@@ -160,7 +165,7 @@ export function PrintReportFooter({ data }: { data: PrintReportData }) {
 
       {/* Assumptions & Applicability Limits */}
       <div className="grid grid-cols-2 gap-4 print-avoid-break">
-        <div className="border border-slate-300 rounded-lg p-3">
+        <div className="border border-slate-300 rounded p-3">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-2">
             6. Engineering Assumptions
           </h2>
@@ -171,7 +176,7 @@ export function PrintReportFooter({ data }: { data: PrintReportData }) {
           </ul>
         </div>
 
-        <div className="border border-slate-300 rounded-lg p-3">
+        <div className="border border-slate-300 rounded p-3">
           <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-2">
             7. Applicability Limits &amp; [VERIFY] Notes
           </h2>
@@ -184,11 +189,11 @@ export function PrintReportFooter({ data }: { data: PrintReportData }) {
       </div>
 
       {/* Standard Citations */}
-      <div className="border border-slate-300 rounded-lg p-3 bg-slate-50 print-avoid-break">
+      <div className="border border-slate-300 rounded p-3 bg-slate-50 print-avoid-break">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 border-b border-slate-200 pb-1 mb-1.5">
           8. Standard Citations
         </h2>
-        <div className="text-[10.5px] text-slate-700 space-y-0.5">
+        <div className="text-[10.5px] text-slate-700 space-y-1">
           {data.reference ? (
             <>
               <div>
@@ -197,12 +202,15 @@ export function PrintReportFooter({ data }: { data: PrintReportData }) {
               <div>
                 <strong>Location:</strong> {data.reference.chapter} — {data.reference.section}
               </div>
-              <div className="font-mono text-[10px] text-slate-600 pt-0.5">
-                Reference Equation: {data.reference.equationLatex}
+              <div className="pt-1 overflow-x-auto">
+                <MathFormula inline tex={data.reference.equationLatex} />
               </div>
             </>
           ) : (
-            <div>ISO 281:2007 / NSWC-11 Handbook of Reliability Prediction Procedures for Mechanical Equipment</div>
+            <div>
+              ISO 281:2007 / NSWC-11 Handbook of Reliability Prediction Procedures for Mechanical
+              Equipment
+            </div>
           )}
         </div>
       </div>

@@ -365,3 +365,226 @@ $$\lambda_G = \lambda_{G,B} \cdot C_{GS} \cdot C_{GP} \cdot C_{GA} \cdot C_{GL} 
     1. Eq. (8-11) defines $\lambda_{GS}$ in **failures/million revolutions**, whereas Eq. (8-13) multiplies by $C_{GS}, C_{GL}, C_{GT}, C_{GV}$ (whose parent gear model outputs failures/million operating hours) with no stated conversion factor ($\times 60 \cdot \text{RPM}$) between revolutions and operating hours.
     2. Text below Eq. (8-13) on p. 8-13 contains the typo `GGV` instead of `CGV`.
     3. $C_{GA}$ and $C_{GP}$ are omitted from Eq. (8-13) because misalignment $A_E$ and torque $G_T$ are already captured inside $\theta$ (Eq. 8-12).
+
+---
+
+## Chapter 16: Threaded Fasteners (Revision B, pp. 16-1 to 16-22)
+
+**Source Document (Read Visually):** `reference_docs/nswc11_ch16_THREADEDFASTENERS.pdf` — Chapter 16: Threaded Fasteners (Revision B, pp. 16-1 to 16-22).
+
+> **Worked Textbook Examples:** None. `nswc11_ch16_THREADEDFASTENERS.pdf` contains **no worked numerical examples or final numerical answers** (Sections 16.3–16.4 provide only general equations and design/multiplier tables; Figure 16.3 is an illustrative unscaled S-N diagram).
+
+### 16.1 Supporting Preload & Clamped-Joint Thermal Equations (Section 16.3)
+
+- **Static Assembly Preload (Eq. 16-1, p. 16-7):**
+  $$T = d \, F_i \, c \qquad \text{(Eq. 16-1)}$$
+  - $T$: Applied torque ($\text{in-lb}$)
+  - $d$: Major bolt diameter ($\text{in}$)
+  - $F_i$: Initial preload ($\text{lb}$)
+  - $c$: Torque coefficient (dimensionless, Table 16-3, p. 16-17)
+
+- **Elevated-Temperature Preload Compensation (Eqs. 16-2 to 16-5, pp. 16-8 to 16-10):**
+  $$F_{i,\text{ambient}} = \left[F_{i,\text{operating}} \cdot \frac{E_1}{E_2} \cdot \frac{1}{K_{SR}}\right] - \frac{A_s \, E_1}{L_E}(\Delta L_J - \Delta L_B) \qquad \text{(Eq. 16-2)}$$
+  $$A_s = 0.7854 \left(d - \frac{0.9743}{N}\right)^2 \qquad \text{(Eq. 16-3)}$$
+  $$\Delta L_J = L_G \cdot \alpha_J \cdot T_O \qquad \text{(Eq. 16-4)}$$
+  $$\Delta L_B = L_G \cdot \alpha_B \cdot T_O \qquad \text{(Eq. 16-5)}$$
+  - $F_{i,\text{ambient}}$: Preload at ambient temperature ($\text{lb}$)
+  - $F_{i,\text{operating}}$: Fastener design preload at elevated operating temperature ($\text{lb}$)
+  - $E_1$: Modulus of elasticity at room temperature ($\text{lbs/in}^2$, Table 16-2)
+  - $E_2$: Modulus of elasticity at operating temperature ($\text{lbs/in}^2$, Table 16-2)
+  - $K_{SR}$: Correction factor for stress relaxation after 1000 hours at elevated temperature (dimensionless, Figure 16.2, p. 16-11; Curves for Carbon Steel, B7, B16, B8M, B17, B80A over $0\text{–}1400\,^\circ\text{F}$; significant mainly $\ge 600\,^\circ\text{F}$)
+  - $A_s$: Fastener tensile stress area ($\text{in}^2$). `[VERIFY]` Eq. (16-3) on p. 16-9 omits the left-hand symbol $A_s$ (prints `= 0.7854 (d - 0.9743/N)^2`).
+  - $N$: Number of threads per inch ($\text{threads/in}$)
+  - $L_E = L_G + \frac{1}{2}(\text{fastener head height} + \text{nut thickness})$: Effective fastener length ($\text{in}$, Figure 16.1, p. 16-10)
+  - $L_G$: Thickness of clamped joint ($\text{in}$)
+  - $\alpha_J, \alpha_B$: Thermal coefficients of linear expansion for joint and bolt ($\text{in/in/}^\circ\text{F}$; Table 16-4 lists values in $10^{-6}\,\text{in/in/}^\circ\text{F}$)
+  - $T_O$: Elevated operating temperature ($^\circ\text{F}$). `[VERIFY]` Eqs. (16-4) and (16-5) multiply directly by $T_O$ ($^\circ\text{F}$) instead of $\Delta T = T_O - T_{\text{ambient}}$ relative to the $70\,^\circ\text{F}$ reference temperature noted in Table 16-4.
+
+### 16.2 Threaded Fastener Failure Rate Model (Section 16.4, Eq. 16-6, pp. 16-13 to 16-21)
+
+- **Master Failure Rate Equation (Eq. 16-6, p. 16-13):**
+  $$\lambda_F = \lambda_{F,B} \cdot C_{SZ} \cdot C_L \cdot C_T \cdot C_I \cdot C_K \qquad \text{(Eq. 16-6)}$$
+  - $\lambda_F$: Failure rate of fastener ($\text{failures} / 10^6\text{ hr}$)
+  - $\lambda_{F,B}$: Base failure rate ($\text{failures} / 10^6\text{ hr}$, Table 16-5, p. 16-19; `[VERIFY]` p. 16-14 contains typo `failures/failures/million hours`).
+
+- **Base Failure Rate $\lambda_{F,B}$ — Table 16-5 (p. 16-19):**
+
+  | Grade / Class | Diameter ($\text{in}$) | Proof Load ($\text{kpsi}$) | $\lambda_{F,B}$ ($\text{failures} / 10^6\text{ hr}$) |
+  | :--- | :--- | :---: | :---: |
+  | SAE 1 | 1/4 – 1 1/2 | 33 | 0.260 |
+  | SAE 2 | 1/4 – 3/4 | 55 | 0.156 |
+  | SAE 2 | 3/4 – 1 1/2 | 33 | 0.260 |
+  | SAE 4 | 1/4 – 1 1/2 | 65 | 0.132 |
+  | SAE 5 | 1/4 – 1 | 85 | 0.101 |
+  | SAE 5 | 1 – 1 1/2 | 74 | 0.116 |
+  | SAE 5 | 1 1/2 – 3 | 55 | 0.156 |
+  | SAE 7 | 1/4 – 1 1/2 | 105 | 0.082 |
+  | SAE 8 | 1/4 – 1 1/2 | 120 | 0.072 |
+  | ISO 4.6 | -- to 1 1/2 | 33 | 0.260 |
+  | ISO 5.8 | -- to 1 1/2 | 55 | 0.156 |
+  | ISO 8.8 | -- to 1 1/2 | 85 | 0.101 |
+  | ISO 10.9 | -- to 1 1/2 | 120 | 0.072 |
+  | ASTM A325 | 1/2 – 1 | 85 | 0.101 |
+  | ASTM A325 | 1 1/8 – 1 1/2 | 74 | 0.116 |
+  | ASTM A354, BB | 1/4 – 2 1/2 | 80 | 0.107 |
+  | ASTM A354, BB | 2 3/4 – 4 | 75 | 0.114 |
+  | ASTM A354, BC | 1/4 – 2 1/2 | 105 | 0.082 |
+  | ASTM A354, BC | 2 3/4 – 4 | 95 | 0.090 |
+  | ASTM A354, BD | 1/4 – 1 1/2 | 120 | 0.072 |
+  | ASTM A490 | 1/2 – 1 1/2 | 120 | 0.072 |
+
+  - `[VERIFY]` Boundary diameters overlap at `3/4 in` (SAE 2), `1 in` (SAE 5), and `1 1/2 in` (SAE 5), and ISO property classes (`4.6`–`10.9`) are tabulated with inch upper bounds (`-- to 1 1/2 in`) and `kpsi` proof loads.
+
+- **Multiplying Factors (C-Factors):**
+
+  1. **Size Multiplying Factor $C_{SZ}$ (Section 16.4.1, Eqs. 16-7 & 16-8, p. 16-14):**
+     - For bending or torsional loading (Eq. 16-7, $d \le 2\text{ in}$):
+       $$C_{SZ} = \left(\frac{0.370 \, d}{0.3}\right)^{-0.1133} \qquad \text{(Eq. 16-7)}$$
+       - $d$: Major diameter of fastener ($d \le 2\text{ in}$); valid only when adjusting experimental S-N specimen data rather than Table 16-5.
+     - For axial loading (Eq. 16-8) or whenever Table 16-5 is used for a standard grade fastener:
+       $$C_{SZ} = 1.0 \qquad \text{(Eq. 16-8)}$$
+     - `[VERIFY]` Eq. (16-7) uses the Marin strength-reduction exponent $-0.1133$ directly as a failure-rate multiplier, causing $C_{SZ}$ to *decrease* below $1.0$ as $d$ increases above $0.81\text{ in}$, contrary to the prose on p. 16-14 (*"the probability of failure is greater in larger parts"*).
+
+  2. **Alternate Loading Multiplying Factor $C_L$ (Section 16.4.2 & Table 16-6, pp. 16-14, 16-20):**
+     - Axial ($\sigma_{T,\text{ult}} \le 220\text{ kpsi}$): $C_L = 1.09$
+     - Axial ($\sigma_{T,\text{ult}} > 220\text{ kpsi}$): $C_L = 1.00$
+     - Bending: $C_L = 1.00$
+     - Torsion and Shear: $C_L = 1.72$
+     - `[VERIFY]` Prose on p. 16-15 states Table 16-5 assumes axial loading and Table 16-6 adjusts to other load types, yet Table 16-6 assigns `1.09` to Axial ($\sigma_{T,\text{ult}} \le 220\text{ kpsi}$) while Table 16-5 proof loads span 33–120 kpsi.
+
+  3. **Temperature Multiplying Factor $C_T$ (Section 16.4.3, Eq. 16-9, p. 16-15):**
+     $$C_T = \begin{cases} \dfrac{460 + T_O}{620} & \text{if } T_O > 160\,^\circ\text{F} \\[6pt] 1.0 & \text{if } T_O \le 160\,^\circ\text{F} \end{cases} \qquad \text{(Eq. 16-9)}$$
+     - $T_O$: Operating temperature of fastener ($^\circ\text{F}$). Specified for **steel** fasteners; no nonferrous formula is given.
+
+  4. **Cyclic Shock / Impact Loading Multiplying Factor $C_I$ (Section 16.4.4 & Table 16-7, pp. 16-15, 16-20):**
+
+     | Impact Category | Normal Vibration ($C_I$) | Continuous High Vibration ($C_I$) |
+     | :--- | :---: | :---: |
+     | `LIGHT` (rotating machinery — motors, turbines, centrifugal pumps) | 1.00 | 1.50 |
+     | `MEDIUM` (rotary & reciprocating motion machines — compressors, pumps) | 1.25 | 1.88 |
+     | `HEAVY` (presses for tools & dies, shears) | 1.67 | 2.50 |
+     | `VERY HEAVY` (hammers, rolling mills, crushers) | 2.50 | 3.75 |
+
+  5. **Thread Correction Multiplying Factor $C_K$ (Section 16.4.5 & Table 16-8, pp. 16-15, 16-21):**
+
+     | SAE Grade Bolt | Rolled Threads ($C_K$) | Cut Threads ($C_K$) |
+     | :--- | :---: | :---: |
+     | `0–2` | 2.2 | 2.8 |
+     | `4–8` | 3.0 | 3.8 |
+
+     - `[VERIFY]` Table 16-8 omits SAE Grade 3 and explicit ISO/ASTM mappings.
+
+- **Supporting Tables Summary (Tables 16-2, 16-3, 16-4):**
+  - **Table 16-2 (p. 16-16):** Elasticity modulus ($10^6\,\text{lbs/in}^2$) across $-325, -200, 70, 400, 600, 800\,^\circ\text{F}$ for ASTM A193 (B5, B6, B7, B8-CL 1, B16), A307, A320 (L7, L43, B8), A325 (Type 1,2,3), A354, A449, A453, A490, A540 (B21/B22, B23/B24), and SAE J429 (GR 1,2,4; GR 5,7,8).
+  - **Table 16-3 (p. 16-17):** Typical torque coefficients $c$ across 17 fastener material/coating combinations (`0.09`–`0.52`).
+  - **Table 16-4 (p. 16-18):** Linear thermal expansion coefficients $\alpha$ ($10^{-6}\,\text{in/in/}^\circ\text{F}$, evaluated at $70\,^\circ\text{F}$) across $70, 400, 600, 800\,^\circ\text{F}$ (`[VERIFY]` prints `ASTN A325` typo instead of `ASTM A325`).
+
+- **Ch. 16 Input Variables & Limits Summary:**
+  - $d$: Major diameter ($\text{in}$; Table 16-5 spans `0.25–4.0 in`, Eq. 16-7 applies for `d <= 2 in`, $d > 0$).
+  - $T_O$: Operating temperature ($^\circ\text{F}$; $C_T = 1.0$ for $T_O \le 160\,^\circ\text{F}$; thermal compensation advised $> 400\,^\circ\text{F}$; stress relaxation Fig. 16.2 active primarily $\ge 600\,^\circ\text{F}$, plotted $-325$ to $800\,^\circ\text{F}$ in Tables 16-2/16-4 and $0$ to $1400\,^\circ\text{F}$ in Fig. 16.2).
+  - Applies to steel/alloy bolts, screws, studs, nuts, and tapped inserts; excludes rivets and pins (Ch. 23); notes hydrogen embrittlement risk for electroplated steels $> 160\text{ ksi}$.
+
+---
+
+## Chapter 20: Shafts (Revision C, pp. 20-1 to 20-12)
+
+**Source Document (Read Visually):** `reference_docs/nswc11_ch20_shafts.pdf` — Chapter 20: Shafts (Revision C, pp. 20-1 to 20-12).
+
+> **Worked Textbook Examples:** None. `nswc11_ch20_shafts.pdf` contains **no worked numerical textbook examples or final numerical answers** (Section 20.4 cites qualitative field ratios from Reference 26—shaft failure rate is ~8× lower than mechanical seals and ~3× lower than ball bearings—and Figure 20.1 illustrates a mild steel S-N curve with $S_{ED} = 27{,}000\text{ lbs/in}^2$ and an unnamed Curve B evaluated at $10^8\text{ cycles}$).
+
+### 20.1 Supporting Torque & Stress Equations (Section 20.3)
+
+- **Transmitted Torque (Eq. 20-1, p. 20-3):**
+  $$T = \frac{3.96 \times 10^5 \, hp}{2 \pi N} \qquad \text{(Eq. 20-1)}$$
+  - $T$: Torque ($\text{in-lbs}$)
+  - $hp$: Transmitted horsepower ($\text{hp}$)
+  - $N$: Shaft rotational speed ($\text{rpm}$, $N > 0$). `[VERIFY]` Symbol $N$ is overloaded in Chapter 20: shaft RPM in Eq. (20-1), cycles to failure in Eq. (20-4), and shaft section length in Eq. (20-8) / Fig. 20.2.
+
+- **Torsional Shear Stress (Eq. 20-2, p. 20-4):**
+  $$S_s = \frac{16\,T}{\pi d^3} \qquad \text{(Eq. 20-2)}$$
+  - $S_s$: Torsional shear stress ($\text{lbs/in}^2$)
+  - $d$: Shaft diameter ($\text{in}$, $d > 0$)
+
+### 20.2 Shaft Failure Rate Model (Section 20.4, Eqs. 20-3 to 20-10, pp. 20-4 to 20-11)
+
+- **Master Failure Rate Equation (Eq. 20-3, p. 20-4):**
+  $$\lambda_{SH} = \lambda_{SH,B} \cdot C_f \cdot C_T \cdot C_{DY} \cdot C_{SC} \qquad \text{(Eq. 20-3)}$$
+  - $\lambda_{SH}$: Shaft failure rate (**failures/million cycles**, NOT failures/million hours)
+  - Assumes constant rotational torque from transmitted power and completely reversed bending loads; large reciprocating loads (e.g., piston engines/compressors) require separate adjustment (p. 20-5).
+
+- **Base Failure Rate $\lambda_{SH,B}$ (Section 20.4.1, Eq. 20-4, p. 20-5):**
+  $$\lambda_{SH,B} = \frac{1}{N} \qquad \text{(Eq. 20-4)}$$
+  - Stated units: $\text{failures/million cycles}$, where $N = \text{number of cycles to failure at application stress level } S_{ED}$.
+  - `[VERIFY]` **CRITICAL UNIT DISCREPANCY:** Eq. (20-4) writes $\lambda_{SH,B} = 1/N$ while defining $\lambda_{SH,B}$ in **failures/million cycles**. If $N$ is raw cycle count (e.g. $10^8$ cycles on p. 20-5), $1/N$ produces **failures/cycle**; obtaining **failures/million cycles** requires $10^6 / N$ (equivalently, entering $N$ in millions of cycles as plotted on Figure 20.1's horizontal axis `N, Cycles x 10^6`, where $N=100$ gives $\lambda_{SH,B} = 0.01\text{ failures}/10^6\text{ cycles}$). Also note that ferrous steels at or below $S_{ED}$ nominally exhibit an asymptotic endurance limit (p. 20-2, p. 20-5).
+
+- **Endurance Limits & Material Properties (Table 20-2 p. 20-9 & Table 20-5 p. 20-11):**
+  - Table 20-2 endurance limit $S_{ED}$:
+    - Steel ($\sigma_{T,\text{ult}} \le 200\text{ kpsi}$): $0.50\,\sigma_{T,\text{ult}}$
+    - Steel ($\sigma_{T,\text{ult}} > 200\text{ kpsi}$): $100\text{ kpsi}$
+    - Magnesium / Nonferrous Alloy: $0.35\,\sigma_{T,\text{ult}}$
+    - Aluminum Alloy (wrought): $0.40\,\sigma_{T,\text{ult}}$
+    - Aluminum Alloy (cast): $0.30\,\sigma_{T,\text{ult}}$
+  - Table 20-5 ranges ($\sigma_u$ ksi, $\sigma_e$ ksi, $\sigma_e/\sigma_u$, $E$ mpsi):
+    - Alloy steel: $\sigma_u = 100\text{–}240$, $\sigma_e = 44\text{–}106$, $\sigma_e/\sigma_u = 0.44$, $E = 30\text{ mpsi}$
+    - Stainless steel: $\sigma_u = 80\text{–}230$, $\sigma_e = 24\text{–}69$, $\sigma_e/\sigma_u = 0.30$, $E = 29\text{ mpsi}$
+    - High carbon steel: $\sigma_u = 90\text{–}210$, $\sigma_e = 39\text{–}90$, $\sigma_e/\sigma_u = 0.43$, $E = 30\text{ mpsi}$
+    - Cast steel, carbon: $\sigma_u = 70\text{–}100$, $\sigma_e = 35\text{–}50$, $\sigma_e/\sigma_u = 0.50$, $E = 30\text{ mpsi}$
+    - Low alloy cast steel: $\sigma_u = 70\text{–}200$, $\sigma_e = 35\text{–}100$, $\sigma_e/\sigma_u = 0.50$, $E = 30\text{ mpsi}$
+    - Cast aluminum: $\sigma_u = 20\text{–}48$, $\sigma_e = 8\text{–}18$, $\sigma_e/\sigma_u = 0.38$, $E = 10.3\text{ mpsi}$
+    - Wrought aluminum: $\sigma_u = 22\text{–}83$, $\sigma_e = 8\text{–}29$, $\sigma_e/\sigma_u = 0.35$, $E = 10.0\text{–}10.6\text{ mpsi}$
+  - `[VERIFY]` Ratio $\sigma_e/\sigma_u$ in Table 20-5 differs from Table 20-2 for Alloy steel (`0.44` vs `0.50`), Stainless steel (`0.30` vs `0.50`), High carbon steel (`0.43` vs `0.50`), and Wrought aluminum (`0.35` vs `0.40`).
+
+- **Multiplying Factors (C-Factors):**
+
+  1. **Shaft Surface Finish Multiplying Factor $C_f$ (Section 20.4.2 & Table 20-3, pp. 20-5, 20-10):**
+     - Polished: $C_f = 1.0$
+     - Ground: $C_f = 0.89$
+     - Hot Rolled: $C_f = 0.94 - 0.0046\,T_S + 8.37 \times 10^{-6}\,(T_S)^2$
+     - Machined or Cold Drawn: $C_f = 1.07 - 0.0051\,T_S + 2.21 \times 10^{-5}\,(T_S)^2 - 3.57 \times 10^{-8}\,(T_S)^3$
+     - Forged: $C_f = 0.75 - 4.06 \times 10^{-3}\,T_S + 7.58 \times 10^{-6}\,(T_S)^2$
+     - $T_S$: Tensile strength of material ($\text{kpsi}$).
+     - `[VERIFY]` All Table 20-3 formulas yield values $< 1.0$ for typical steels (e.g., at $T_S = 100\text{ kpsi}$: Forged $= 0.42 < \text{Hot Rolled } 0.56 < \text{Machined } 0.75 < \text{Ground } 0.89 < \text{Polished } 1.00$), because they reproduce Marin endurance-strength reduction factors $k_a$ without inverting $1/k_a$ for failure rate $\lambda_{SH}$. Also, the cubic `Machined or Cold Drawn` polynomial becomes negative at extreme $T_S$ above the steel table range ($> 240\text{ kpsi}$).
+
+  2. **Material Temperature Multiplying Factor $C_T$ (Section 20.4.3, Eq. 20-5, p. 20-6):**
+     $$C_T = \begin{cases} \dfrac{460 + T_{AT}}{620} & \text{if } T_{AT} > 160\,^\circ\text{F} \\[6pt] 1.0 & \text{if } T_{AT} \le 160\,^\circ\text{F} \end{cases} \qquad \text{(Eq. 20-5)}$$
+     - $T_{AT}$: Operating temperature ($^\circ\text{F}$). (Notice Eq. numbering skips Eq. `(20-6)` between Eq. `(20-5)` on p. 20-6 and Eq. `(20-7)` on p. 20-7.)
+
+  3. **Shaft Displacement Multiplying Factor $C_{DY}$ (Section 20.4.4, Eqs. 20-7 & 20-8, pp. 20-7, 20-11):**
+     $$Y = \frac{F \, l^3}{3 \, E \, I}, \quad I = \frac{\pi d^4}{64} \qquad \text{(Eq. 20-7)}$$
+     $$C_{DY} = \frac{0.0043 \, F}{E \, b}\left[\frac{X^3}{I_X} + \frac{L^3}{I_L} + \frac{M^3}{I_M} + \frac{N^3}{I_N}\right] \qquad \text{(Eq. 20-8)}$$
+     - $F$: Fluid radial unbalance force or load weight ($\text{lb}$)
+     - $l$: Shaft overhang from radial support bearing center to load/impeller center ($\text{in}$)
+     - $E$: Modulus of elasticity of shaft material ($\text{lbs/in}^2$; note Table 20-5 tabulates $E$ in $\text{mpsi} = 10^6\,\text{lbs/in}^2$)
+     - $b$: Specified allowable shaft deflection ($\text{in}$, Table 20-6, p. 20-11): Actuator `0.007`, Compressor `0.025`, Motor `0.010`, Pump `0.007` (default `0.007 in`; adjustable per application)
+     - $X, L, M, N$: Lengths of stepped shaft sections ($\text{in}$, Figure 20.2, p. 20-9); $I_X, I_L, I_M, I_N = \frac{\pi D_i^4}{64}$ ($\text{in}^4$)
+     - `[VERIFY]` Eq. (20-8) is dimensionless ($\frac{\text{lb}\cdot\text{in}^3}{(\text{lb/in}^2)\cdot\text{in}\cdot\text{in}^4}$) with empirical prefactor `0.0043` (vs. $1/3 \approx 0.333$ in cantilever Eq. 20-7), without stating the underlying support span geometry assumed for `0.0043`.
+
+  4. **Stress Concentration Multiplying Factor $C_{SC}$ (Section 20.4.5, Eqs. 20-9 & 20-10 & Table 20-4, pp. 20-8 to 20-10):**
+     $$C_{SC} = C_{SC,R} + C_{SC,G} \qquad \text{(Eq. 20-9)}$$
+     - Shoulder fillet transition factor (Eq. 20-10, p. 20-8):
+       $$C_{SC,R} = \left(\frac{0.3}{r / d}\right)^{0.2} \times \left(\frac{D}{d}\right)^{(1 - r/d)} \qquad \text{(Eq. 20-10)}$$
+       - $r$: Radius of fillet ($\text{in}$, $r > 0$)
+       - $D$: Initial shaft diameter ($\text{in}$, e.g. $D_L$ in Fig. 20.2)
+       - $d$: Transitioned shaft diameter ($\text{in}$, e.g. $D_M$ in Fig. 20.2), $d > 0$
+     - `[VERIFY]` Fig. 20.2 draws $D_L < D_M$ while p. 20-8 labels $D = D_L$ ("initial") and $d = D_M$ ("transitioned"); standard fillet $K_t$ assumes large diameter $D \ge d$ so $D/d \ge 1$.
+     - Shaft groove stress concentration factor $C_{SC,G}$ — **Table 20-4 (p. 20-10):**
+       - If no grooves are present, $C_{SC,G} = 1.0$ (p. 20-8).
+       - Otherwise, indexed by groove depth-to-section-diameter ratio $h/D^*$ (`h/D`) and groove depth-to-root-radius ratio $h/r$:
+
+       | $h/D$ \ $h/r$ | `0.1` | `0.5` | `1.0` | `2.0` | `4.0` | `6.0` | `8.0` |
+       | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+       | `0.05` | 1.10 | 1.45 | 1.60 | 2.00 | 2.05 | — | — |
+       | `0.10` | 1.00 | 1.27 | 1.40 | 1.70 | 2.00 | 2.25 | — |
+       | `0.20` | 1.00 | 1.10 | 1.20 | 1.31 | 1.60 | 1.75 | 2.00 |
+       | `0.30` | 1.00 | 1.10 | 1.10 | 1.20 | 1.35 | 1.48 | 1.55 |
+
+       - `[VERIFY]` 1) Table 20-4 caption misprints `SSC,G for Shaft Groves` instead of `CSC,G for Shaft Grooves`; 2) Three upper-right cells (`h/D=0.05` with `h/r=6.0, 8.0`, and `h/D=0.10` with `h/r=8.0`) are unpopulated (`---`); 3) Because Eq. (20-9) uses **addition** ($C_{SC} = C_{SC,R} + C_{SC,G}$) rather than multiplication or subtracting 1, a shaft with no grooves ($C_{SC,G}=1.0$) and baseline shoulder ($C_{SC,R}=1.0$) yields $C_{SC}=2.0$ instead of $1.0$.
+
+- **Ch. 20 Input Variables & Limits Summary:**
+  - Operating regime: Rotating circular shafts and spindles (same reliability equations for spindles, p. 20-1; wire-rope/flexible shafts defer partly to Ch. 23); excludes unadjusted large reciprocating shock/piston loads and operation near critical speed (Sec. 20.2).
+  - Manufacturing notes: $< 3.5\text{ in}$ usually cold-rolled/cold-drawn; $3.5\text{–}6\text{ in}$ hot-rolled & machined; $> 6\text{ in}$ forged & machined.
+  - Material strengths $T_S$ ($\text{kpsi}$) / $\sigma_u$: `20–240 kpsi` across Table 20-5; $C_f$ formulas valid inside typical steel bounds (`50–240 kpsi`).
+  - Operating temperature $T_{AT}$ ($^\circ\text{F}$): $C_T = 1.0$ for $T_{AT} \le 160\,^\circ\text{F}$; Eq. (20-5) for $T_{AT} > 160\,^\circ\text{F}$.
+  - Deflection $b$: `0.007–0.025 in` (Table 20-6), $E > 0$, $I_i > 0$, $b > 0$.
+  - Fillet/groove geometry: $r > 0$, $d > 0$, $h/D \in [0.05, 0.30]$, $h/r \in [0.1, 8.0]$ (excluding the 3 `---` cells).
+

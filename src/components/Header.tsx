@@ -1,81 +1,133 @@
-import { Menu, Printer, WifiOff } from 'lucide-react';
-import type { NavTab } from '../types/domain';
+import { History, Menu, Printer } from 'lucide-react';
+import type { UnitSystem } from '../lib/units';
+import type { ActiveModelDomain, NavTab } from '../types/domain';
 
 interface HeaderProps {
   activeTab: NavTab;
-  activeBearingLabel: string;
+  activeDomain: ActiveModelDomain;
+  modelVersion: string;
+  unitSystem: UnitSystem;
+  historyCount: number;
   onOpenMobile: () => void;
+  onSelectDomain: (domain: ActiveModelDomain) => void;
+  onChangeUnitSystem: (next: UnitSystem) => void;
+  onOpenHistoryDrawer: () => void;
+  onPrint: () => void;
 }
 
-const TAB_TITLES: Record<NavTab, { title: string; badge: string }> = {
-  calculator: {
-    title: 'ISO 281:2007 Bearing Life Predictor',
-    badge: 'Flagship Module',
-  },
-  catalogue: {
-    title: 'Component Catalogue',
-    badge: 'SKF + NSWC-11',
-  },
-  references: {
-    title: 'Reference Library',
-    badge: 'MATH_SPEC.md',
-  },
-  benchmarks: {
-    title: 'Verification Benchmarks',
-    badge: 'Hand-Calc Audit',
-  },
-  history: {
-    title: 'Calculation History',
-    badge: 'Local Storage',
-  },
-};
+const DOMAIN_OPTIONS: { id: ActiveModelDomain; label: string }[] = [
+  { id: 'bearing', label: 'Bearings' },
+  { id: 'spring', label: 'Springs' },
+  { id: 'seal', label: 'Seals' },
+  { id: 'gear', label: 'Gears' },
+  { id: 'fastener', label: 'Fasteners' },
+  { id: 'shaft', label: 'Shafts' },
+];
 
-export function Header({ activeTab, activeBearingLabel, onOpenMobile }: HeaderProps) {
-  const meta = TAB_TITLES[activeTab];
-
+export function Header({
+  activeTab,
+  activeDomain,
+  modelVersion,
+  unitSystem,
+  historyCount,
+  onOpenMobile,
+  onSelectDomain,
+  onChangeUnitSystem,
+  onOpenHistoryDrawer,
+  onPrint,
+}: HeaderProps) {
   return (
-    <header className="no-print sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3">
-      <div className="flex items-center gap-3 min-w-0">
+    <header className="no-print h-[52px] shrink-0 bg-white border-b border-[#D1D5DB] px-3 sm:px-4 flex items-center justify-between gap-3">
+      {/* Left: Mobile button + 6-Module Horizontal Segmented Switcher */}
+      <div className="flex items-center gap-2.5 min-w-0 overflow-x-auto">
         <button
           type="button"
           onClick={onOpenMobile}
-          className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 border border-slate-200 cursor-pointer"
+          className="lg:hidden p-1.5 rounded text-slate-600 hover:bg-[#F4F5F7] border border-[#D1D5DB] cursor-pointer shrink-0"
           aria-label="Open menu"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-4 h-4" />
         </button>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono uppercase tracking-wider text-blue-600 font-semibold">
-              {meta.badge}
-            </span>
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 hidden sm:inline-block" />
-            <span className="text-[11px] font-mono text-slate-500 hidden sm:inline truncate">
-              Active Bearing: {activeBearingLabel}
-            </span>
-          </div>
-          <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
-            {meta.title}
-          </h1>
+
+        <div
+          className="inline-flex items-center bg-[#F4F5F7] border border-[#D1D5DB] rounded p-0.5 gap-0.5 shrink-0"
+          role="tablist"
+          aria-label="Prediction module"
+        >
+          {DOMAIN_OPTIONS.map((opt) => {
+            const isSelected = activeTab === 'calculator' && activeDomain === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onSelectDomain(opt.id)}
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  isSelected
+                    ? 'bg-white text-[#0F172A] border border-[#D1D5DB] font-semibold'
+                    : 'text-slate-600 hover:text-[#0F172A] border border-transparent'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
+
+        <span className="hidden xl:inline-block text-[11px] font-mono text-slate-500 tabular-nums shrink-0">
+          v{modelVersion}
+        </span>
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+      {/* Right: Compact SI/Imp Unit Toggle, History Drawer Trigger, Calm Neutral Export PDF */}
+      <div className="flex items-center gap-2 shrink-0">
         <div
-          title="100% client-side execution — works offline with zero backend calls"
-          className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium"
+          className="inline-flex items-center bg-[#F4F5F7] border border-[#D1D5DB] rounded p-0.5"
+          role="group"
+          aria-label="Unit system"
         >
-          <WifiOff className="w-3.5 h-3.5" />
-          <span>Offline Ready</span>
+          <button
+            type="button"
+            onClick={() => onChangeUnitSystem('si')}
+            className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium cursor-pointer transition-colors ${
+              unitSystem === 'si'
+                ? 'bg-white text-[#0F172A] border border-[#D1D5DB] font-semibold'
+                : 'text-slate-600 hover:text-[#0F172A] border border-transparent'
+            }`}
+          >
+            SI
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeUnitSystem('imperial')}
+            className={`px-2 py-0.5 rounded text-[11px] font-mono font-medium cursor-pointer transition-colors ${
+              unitSystem === 'imperial'
+                ? 'bg-white text-[#0F172A] border border-[#D1D5DB] font-semibold'
+                : 'text-slate-600 hover:text-[#0F172A] border border-transparent'
+            }`}
+          >
+            Imp
+          </button>
         </div>
 
         <button
           type="button"
-          onClick={() => window.print()}
-          className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2 rounded-lg shadow-xs transition-colors cursor-pointer"
+          onClick={onOpenHistoryDrawer}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#D1D5DB] bg-white hover:bg-[#F4F5F7] text-[#0F172A] text-xs font-medium cursor-pointer transition-colors"
         >
-          <Printer className="w-4 h-4" />
-          <span className="hidden sm:inline">Print Report</span>
+          <History className="w-3.5 h-3.5 text-slate-500" />
+          <span className="hidden sm:inline">History</span>
+          <span className="font-mono text-[11px] text-slate-600 tabular-nums">
+            ({historyCount})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onPrint}
+          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-[#D1D5DB] bg-white hover:bg-[#F4F5F7] text-[#0F172A] text-xs font-medium cursor-pointer transition-colors"
+        >
+          <Printer className="w-3.5 h-3.5 text-slate-600" />
+          <span className="hidden sm:inline">Export PDF</span>
         </button>
       </div>
     </header>

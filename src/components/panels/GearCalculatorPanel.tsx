@@ -1,26 +1,41 @@
 import { useMemo, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
 import {
   AGMA_SERVICE_FACTOR_TABLE,
   nswc11GearsModel,
   type GearModelKind,
   type Nswc11GearInput,
 } from '../../lib/models/nswc11_gears';
-import type { GearComponent } from '../../types/domain';
 import {
-  FactorContributionChart,
-  GlassBoxTraceCard,
-  GuardrailBanner,
-  SaveAndPrintActions,
-  type FactorChartDatum,
-} from './SharedModuleUI';
+  cToF,
+  fToC,
+  inLbfToNm,
+  inToMm,
+  lbfToN,
+  mmToIn,
+  mpaToPsi,
+  nToLbf,
+  nmToInLbf,
+  psiToMpa,
+  roundClean,
+  viscImpToPaS,
+  viscPaSToImp,
+  type UnitSystem,
+} from '../../lib/units';
+import type { GearComponent, ReferenceModelEntry } from '../../types/domain';
+import { SegmentedControl, UnitInput } from '../ui/Primitives';
+import { GearSchematicSvg } from '../ui/TechnicalSchematics';
+import { InspectorAccordion, WorkbenchShell } from '../ui/WorkbenchShell';
+import { FactorContributionChart, type FactorChartDatum } from './SharedModuleUI';
 
 interface GearCalculatorPanelProps {
   gears: GearComponent[];
   input: Nswc11GearInput;
+  reference: ReferenceModelEntry | null;
+  unitSystem: UnitSystem;
   onChangeInput: (next: Nswc11GearInput) => void;
-  onSaveManual: () => void;
-  onPrint: () => void;
+  onBrowseCatalogue: () => void;
+  onReset: () => void;
+  onSaveRun: () => void;
 }
 
 type ShockClass = 'uniform' | 'medium-shock' | 'heavy-shock';
@@ -28,31 +43,64 @@ type ShockClass = 'uniform' | 'medium-shock' | 'heavy-shock';
 export function GearCalculatorPanel({
   gears,
   input,
+  reference,
+  unitSystem,
   onChangeInput,
-  onSaveManual,
-  onPrint,
+  onBrowseCatalogue,
+  onReset,
+  onSaveRun,
 }: GearCalculatorPanelProps) {
   const [primeMover, setPrimeMover] = useState<ShockClass>('uniform');
   const [drivenLoad, setDrivenLoad] = useState<ShockClass>('medium-shock');
 
   const output = useMemo(() => nswc11GearsModel.calculate(input), [input]);
 
+  const isSi = unitSystem === 'si';
+  const lenUnit = isSi ? 'mm' : 'in';
+  const forceUnit = isSi ? 'N' : 'lbs';
+  const torqueUnit = isSi ? 'N·m' : 'in·lb';
+  const stressUnit = isSi ? 'MPa' : 'psi';
+  const tempUnit = isSi ? '°C' : '°F';
+  const viscUnit = isSi ? 'Pa·s' : 'lbf·m/in²';
+
   const factorChartData = useMemo<FactorChartDatum[]>(() => {
     const f = output.factors;
-    const entries: [string, number | undefined][] = [
-      ['C_GS', f.CGS],
-      ['C_GP', f.CGP],
-      ['C_GA', f.CGA],
-      ['C_GL', f.CGL],
-      ['C_GT', f.CGT],
-      ['C_GV', f.CGV],
+    const items: {
+      shortLabel: string;
+      symbolBase: string;
+      symbolSub: string;
+      value: number | undefined;
+    }[] = [
+      { shortLabel: 'Speed', symbolBase: 'C', symbolSub: 'GS', value: f.CGS },
+      { shortLabel: 'Load', symbolBase: 'C', symbolSub: 'GP', value: f.CGP },
+      { shortLabel: 'Align.', symbolBase: 'C', symbolSub: 'GA', value: f.CGA },
+      { shortLabel: 'Viscos.', symbolBase: 'C', symbolSub: 'GL', value: f.CGL },
+      { shortLabel: 'Thermal', symbolBase: 'C', symbolSub: 'GT', value: f.CGT },
+      { shortLabel: 'AGMA', symbolBase: 'C', symbolSub: 'GV', value: f.CGV },
     ];
-    return entries
-      .filter(([, v]) => v !== undefined && Number.isFinite(v))
-      .map(([name, v]) => ({ name, value: Number((v as number).toFixed(4)) }));
+    return items
+      .filter((m) => m.value !== undefined && Number.isFinite(m.value))
+      .map((m) => ({
+        shortLabel: m.shortLabel,
+        symbolBase: m.symbolBase,
+        symbolSub: m.symbolSub,
+        value: Number((m.value as number).toFixed(4)),
+      }));
   }, [output.factors]);
 
+  const matchedCatalogueId = useMemo(() => {
+    const match = gears.find(
+      (g) =>
+        g.designation === input.designation &&
+        g.designSpeedRpm === input.designSpeedRpm &&
+        Math.abs(g.designLoadLbs - input.designLoadLbs) < 1 &&
+        Math.abs(g.misalignmentDeg - input.misalignmentDeg) < 1e-4
+    );
+    return match ? match.id : 'custom';
+  }, [gears, input]);
+
   const handleLoadCatalogPreset = (id: string) => {
+    if (id === 'custom') return;
     const g = gears.find((item) => item.id === id);
     if (!g) return;
     onChangeInput({
@@ -77,375 +125,427 @@ export function GearCalculatorPanel({
     });
   };
 
+  const mttfYears = Number.isFinite(output.impliedMeanHours) ? output.impliedMeanHours / 8760 : 0;
+  const maxGearFactor = Math.max(0, ...factorChartData.map((d) => d.value));
+  const topDriver = [...factorChartData].sort((a, b) => b.value - a.value)[0];
+  const teethPinion = input.designation?.includes('36-Tooth') ? 36 : 20;
+  const gearRatio = Math.min(2.2, Math.max(1.2, input.designLoadLbs / 800));
+  const teethGear = Math.round(teethPinion * gearRatio);
+  const faceWidthScale = Math.min(1.6, Math.max(0.7, input.designLoadLbs / 1200));
+  const gearTelemetry = `${input.operatingSpeedRpm} RPM · Load ${Math.round(
+    (input.operatingLoadLbs / Math.max(1, input.designLoadLbs)) * 100
+  )}% · Peak ${maxGearFactor.toFixed(2)}×`;
+
   return (
-    <div className="space-y-5">
-      <GuardrailBanner validation={output.validation} />
-
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="no-print xl:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-                NSWC-11 Ch. 8 Gear &amp; Spline Parameters
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Eq. (8-2) Gear Drive &amp; Eqs. (8-11–8-13) Spline Coupling
-              </p>
-            </div>
-            <span className="font-mono text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200 font-semibold">
-              NSWC Ch. 8
-            </span>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Catalogue Gear Preset
-            </label>
-            <select
-              value=""
-              onChange={(e) => handleLoadCatalogPreset(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium"
-            >
-              <option value="" disabled>
-                Load sample gear from Catalogue...
-              </option>
-              {gears.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.designation} ({g.subType})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            {(['gear', 'spline'] as GearModelKind[]).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => onChangeInput({ ...input, modelKind: kind })}
-                className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
-                  input.modelKind === kind
-                    ? 'bg-blue-600 text-white border-blue-600'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                {kind === 'gear' ? 'Gear Mesh (Eq. 8-2)' : 'Spline Coupling (Eq. 8-13)'}
-              </button>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Operating Speed V_o (RPM)
-              </label>
-              <input
-                type="number"
-                step="50"
+    <WorkbenchShell
+      presetSelectSlot={
+        <select
+          value={matchedCatalogueId}
+          onChange={(e) => handleLoadCatalogPreset(e.target.value)}
+          className="w-full rounded border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:outline-none"
+        >
+          {gears.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.designation} ({g.subType} ·{' '}
+              {isSi
+                ? `${Math.round(lbfToN(g.designLoadLbs)).toLocaleString()} N`
+                : `${g.designLoadLbs.toLocaleString()} lbs`}{' '}
+              @ {g.designSpeedRpm} RPM)
+            </option>
+          ))}
+          {matchedCatalogueId === 'custom' && (
+            <option value="custom">Custom / Modified Gear Mesh</option>
+          )}
+        </select>
+      }
+      onBrowseCatalogue={onBrowseCatalogue}
+      onReset={onReset}
+      onSaveRun={onSaveRun}
+      accordionsSlot={
+        <>
+          <InspectorAccordion
+            title="Kind & Geometry"
+            summary={
+              input.modelKind === 'gear'
+                ? `Gear Mesh · ${input.operatingSpeedRpm} RPM`
+                : `Spline · Dia ${
+                    isSi
+                      ? `${roundClean(inToMm(input.splineDiameterIn), 1)} mm`
+                      : `${input.splineDiameterIn} in`
+                  }`
+            }
+            defaultOpen={true}
+          >
+            <SegmentedControl
+              value={input.modelKind}
+              onChange={(kind: GearModelKind) => onChangeInput({ ...input, modelKind: kind })}
+              options={[
+                { id: 'gear', label: 'Gear Mesh (Eq. 8-2)' },
+                { id: 'spline', label: 'Spline Coupling (Eq. 8-13)' },
+              ]}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <UnitInput
+                label={
+                  <>
+                    Op. Speed V<sub>o</sub>
+                  </>
+                }
                 value={input.operatingSpeedRpm}
-                onChange={(e) =>
-                  onChangeInput({ ...input, operatingSpeedRpm: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                onChange={(v) => onChangeInput({ ...input, operatingSpeedRpm: v })}
+                unit="RPM"
+                step={50}
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Design Speed V_d (RPM)
-              </label>
-              <input
-                type="number"
-                step="50"
+              <UnitInput
+                label={
+                  <>
+                    Design Speed V<sub>d</sub>
+                  </>
+                }
                 value={input.designSpeedRpm}
-                onChange={(e) =>
-                  onChangeInput({ ...input, designSpeedRpm: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                onChange={(v) => onChangeInput({ ...input, designSpeedRpm: v })}
+                unit="RPM"
+                step={50}
               />
+              {input.modelKind === 'gear' ? (
+                <UnitInput
+                  label="Design Life"
+                  value={input.designLifeRevolutions}
+                  onChange={(v) => onChangeInput({ ...input, designLifeRevolutions: v })}
+                  unit="rev"
+                  step={10000000}
+                />
+              ) : (
+                <>
+                  <UnitInput
+                    label={
+                      <>
+                        Spline Len G<sub>L</sub>
+                      </>
+                    }
+                    value={isSi ? roundClean(inToMm(input.splineLengthIn), 1) : input.splineLengthIn}
+                    onChange={(v) =>
+                      onChangeInput({ ...input, splineLengthIn: isSi ? mmToIn(v) : v })
+                    }
+                    unit={lenUnit}
+                    step={isSi ? 2 : 0.1}
+                  />
+                  <UnitInput
+                    label={
+                      <>
+                        Spline Dia G<sub>D</sub>
+                      </>
+                    }
+                    value={
+                      isSi ? roundClean(inToMm(input.splineDiameterIn), 1) : input.splineDiameterIn
+                    }
+                    onChange={(v) =>
+                      onChangeInput({ ...input, splineDiameterIn: isSi ? mmToIn(v) : v })
+                    }
+                    unit={lenUnit}
+                    step={isSi ? 2 : 0.1}
+                  />
+                </>
+              )}
             </div>
+          </InspectorAccordion>
 
-            {input.modelKind === 'gear' ? (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Operating Load L_O (lbs)
-                  </label>
-                  <input
-                    type="number"
-                    step="50"
-                    value={input.operatingLoadLbs}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, operatingLoadLbs: Number(e.target.value) })
+          <InspectorAccordion
+            title="Operating Duty"
+            summary={
+              input.modelKind === 'gear'
+                ? `Lo=${isSi ? Math.round(lbfToN(input.operatingLoadLbs)) + ' N' : input.operatingLoadLbs + ' lbs'} · AE=${input.misalignmentDeg.toFixed(2)}°`
+                : `GT=${isSi ? roundClean(inLbfToNm(input.splineTorqueInLbs), 0) + ' N·m' : input.splineTorqueInLbs + ' in·lb'}`
+            }
+            defaultOpen={true}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              {input.modelKind === 'gear' ? (
+                <>
+                  <UnitInput
+                    label={
+                      <>
+                        Op. Load L<sub>O</sub>
+                      </>
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Design Load L_D (lbs)
-                  </label>
-                  <input
-                    type="number"
-                    step="50"
-                    value={input.designLoadLbs}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, designLoadLbs: Number(e.target.value) })
+                    value={
+                      isSi
+                        ? roundClean(lbfToN(input.operatingLoadLbs), 1)
+                        : roundClean(input.operatingLoadLbs, 1)
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Design Life (revolutions)
-                  </label>
-                  <input
-                    type="number"
-                    step="10000000"
-                    value={input.designLifeRevolutions}
-                    onChange={(e) =>
-                      onChangeInput({
-                        ...input,
-                        designLifeRevolutions: Number(e.target.value),
-                      })
+                    onChange={(v) =>
+                      onChangeInput({ ...input, operatingLoadLbs: isSi ? nToLbf(v) : v })
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                    unit={forceUnit}
+                    step={isSi ? 200 : 50}
                   />
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Spline Length G_L (in)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={input.splineLengthIn}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, splineLengthIn: Number(e.target.value) })
+                  <UnitInput
+                    label={
+                      <>
+                        Design Load L<sub>D</sub>
+                      </>
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Spline Dia G_D (in)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={input.splineDiameterIn}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, splineDiameterIn: Number(e.target.value) })
+                    value={
+                      isSi
+                        ? roundClean(lbfToN(input.designLoadLbs), 1)
+                        : roundClean(input.designLoadLbs, 1)
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Torque G_T (in-lbs)
-                  </label>
-                  <input
-                    type="number"
-                    step="100"
-                    value={input.splineTorqueInLbs}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, splineTorqueInLbs: Number(e.target.value) })
+                    onChange={(v) =>
+                      onChangeInput({ ...input, designLoadLbs: isSi ? nToLbf(v) : v })
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                    unit={forceUnit}
+                    step={isSi ? 200 : 50}
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Hardness G_B (lbs/in²)
-                  </label>
-                  <input
-                    type="number"
-                    step="10000"
-                    value={input.toothHardnessPsi}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, toothHardnessPsi: Number(e.target.value) })
+                </>
+              ) : (
+                <>
+                  <UnitInput
+                    label={
+                      <>
+                        Torque G<sub>T</sub>
+                      </>
                     }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                    value={
+                      isSi
+                        ? roundClean(inLbfToNm(input.splineTorqueInLbs), 1)
+                        : input.splineTorqueInLbs
+                    }
+                    onChange={(v) =>
+                      onChangeInput({ ...input, splineTorqueInLbs: isSi ? nmToInLbf(v) : v })
+                    }
+                    unit={torqueUnit}
+                    step={isSi ? 10 : 100}
                   />
-                </div>
-              </>
-            )}
+                  <UnitInput
+                    label={
+                      <>
+                        Hardness G<sub>B</sub>
+                      </>
+                    }
+                    value={
+                      isSi
+                        ? roundClean(psiToMpa(input.toothHardnessPsi), 1)
+                        : input.toothHardnessPsi
+                    }
+                    onChange={(v) =>
+                      onChangeInput({ ...input, toothHardnessPsi: isSi ? mpaToPsi(v) : v })
+                    }
+                    unit={stressUnit}
+                    step={isSi ? 50 : 10000}
+                  />
+                </>
+              )}
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Misalignment A_E (deg)
-              </label>
-              <input
-                type="number"
-                step="0.05"
+              <UnitInput
+                label={
+                  <>
+                    Misalign. A<sub>E</sub>
+                  </>
+                }
                 value={input.misalignmentDeg}
-                onChange={(e) =>
-                  onChangeInput({ ...input, misalignmentDeg: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                onChange={(v) => onChangeInput({ ...input, misalignmentDeg: v })}
+                unit="deg"
+                step={0.05}
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Operating Temp T_AT (°F)
-              </label>
-              <input
-                type="number"
-                step="10"
-                value={input.operatingTempF}
-                onChange={(e) =>
-                  onChangeInput({ ...input, operatingTempF: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Spec Viscosity ν_O
-              </label>
-              <input
-                type="number"
-                step="1e-7"
-                value={input.specViscosityLbMinIn2}
-                onChange={(e) =>
-                  onChangeInput({ ...input, specViscosityLbMinIn2: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Used Viscosity ν_L
-              </label>
-              <input
-                type="number"
-                step="1e-7"
-                value={input.usedViscosityLbMinIn2}
-                onChange={(e) =>
-                  onChangeInput({ ...input, usedViscosityLbMinIn2: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div className="col-span-2 bg-slate-50 rounded-lg border border-slate-200 p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>AGMA Service Factor C_GV (Table 8-1)</span>
-                <span className="font-mono text-blue-700">
-                  C_GV = {input.agmaServiceFactorCGV.toFixed(2)}
+            <div className="bg-[#F9FAFB] rounded border border-[#D1D5DB] p-2.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-medium text-slate-700">
+                <span>
+                  AGMA Factor C<sub>GV</sub> (Table 8-1)
                 </span>
+                <strong className="font-mono text-[#0F172A] tabular-nums">
+                  {input.agmaServiceFactorCGV.toFixed(2)}×
+                </strong>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={primeMover}
-                  onChange={(e) =>
-                    handleAgmaMatrix(e.target.value as ShockClass, drivenLoad)
-                  }
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                  onChange={(e) => handleAgmaMatrix(e.target.value as ShockClass, drivenLoad)}
+                  className="rounded border border-[#D1D5DB] bg-white px-2 py-1 text-xs"
                 >
-                  <option value="uniform">Prime Mover: Uniform</option>
-                  <option value="medium-shock">Prime Mover: Medium Shock</option>
-                  <option value="heavy-shock">Prime Mover: Heavy Shock</option>
+                  <option value="uniform">Prime: Uniform</option>
+                  <option value="medium-shock">Prime: Med Shock</option>
+                  <option value="heavy-shock">Prime: Heavy Shock</option>
                 </select>
                 <select
                   value={drivenLoad}
-                  onChange={(e) =>
-                    handleAgmaMatrix(primeMover, e.target.value as ShockClass)
-                  }
-                  className="rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                  onChange={(e) => handleAgmaMatrix(primeMover, e.target.value as ShockClass)}
+                  className="rounded border border-[#D1D5DB] bg-white px-2 py-1 text-xs"
                 >
-                  <option value="uniform">Driven Load: Uniform</option>
-                  <option value="medium-shock">Driven Load: Medium Shock</option>
-                  <option value="heavy-shock">Driven Load: Heavy Shock</option>
+                  <option value="uniform">Driven: Uniform</option>
+                  <option value="medium-shock">Driven: Med Shock</option>
+                  <option value="heavy-shock">Driven: Heavy Shock</option>
                 </select>
               </div>
             </div>
-          </div>
+          </InspectorAccordion>
 
-          <SaveAndPrintActions onSave={onSaveManual} onPrint={onPrint} />
-        </div>
-
-        <div className="xl:col-span-7 space-y-5">
-          <div className="no-print grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Base Rate λ<sub>B</sub>
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {output.baseFailureRateLambdaB >= 1000
-                  ? output.baseFailureRateLambdaB.toLocaleString('en-US', {
+          <InspectorAccordion
+            title="Lubrication & Thermal"
+            summary={`T=${isSi ? roundClean(fToC(input.operatingTempF), 0) + '°C' : input.operatingTempF + '°F'}`}
+            defaultOpen={false}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <UnitInput
+                label={
+                  <>
+                    Op. Temp T<sub>AT</sub>
+                  </>
+                }
+                value={isSi ? roundClean(fToC(input.operatingTempF), 1) : input.operatingTempF}
+                onChange={(v) => onChangeInput({ ...input, operatingTempF: isSi ? cToF(v) : v })}
+                unit={tempUnit}
+                step={isSi ? 5 : 10}
+              />
+              <UnitInput
+                label={
+                  <>
+                    Spec Visc. ν<sub>O</sub>
+                  </>
+                }
+                value={
+                  isSi
+                    ? roundClean(viscImpToPaS(input.specViscosityLbMinIn2), 4)
+                    : input.specViscosityLbMinIn2
+                }
+                onChange={(v) =>
+                  onChangeInput({
+                    ...input,
+                    specViscosityLbMinIn2: isSi ? viscPaSToImp(v) : v,
+                  })
+                }
+                unit={viscUnit}
+                step={isSi ? 0.005 : 1e-7}
+              />
+              <UnitInput
+                label={
+                  <>
+                    Used Visc. ν<sub>L</sub>
+                  </>
+                }
+                value={
+                  isSi
+                    ? roundClean(viscImpToPaS(input.usedViscosityLbMinIn2), 4)
+                    : input.usedViscosityLbMinIn2
+                }
+                onChange={(v) =>
+                  onChangeInput({
+                    ...input,
+                    usedViscosityLbMinIn2: isSi ? viscPaSToImp(v) : v,
+                  })
+                }
+                unit={viscUnit}
+                step={isSi ? 0.005 : 1e-7}
+              />
+            </div>
+          </InspectorAccordion>
+        </>
+      }
+      metrics={[
+        {
+          label:
+            input.modelKind === 'gear' ? (
+              <>
+                Gear Rate λ<sub>G</sub>
+              </>
+            ) : (
+              <>
+                Spline Rate λ<sub>GS</sub>
+              </>
+            ),
+          value: `${
+            output.primaryFailureRate >= 1000
+              ? output.primaryFailureRate.toLocaleString('en-US', {
+                  maximumFractionDigits: 0,
+                })
+              : output.primaryFailureRate.toFixed(2)
+          } ${input.modelKind === 'gear' ? '/10⁶h' : '/10⁶ rev'}`,
+          subtext: output.primaryUnit,
+          statusIndicator: 'normal',
+          tooltip: 'Primary NSWC-11 Chapter 8 predicted gear/spline failure rate.',
+        },
+        {
+          label: 'Hourly Equivalent Rate',
+          value: `${
+            output.hourlyFailureRatePerMillionHr >= 1000
+              ? output.hourlyFailureRatePerMillionHr.toLocaleString('en-US', {
+                  maximumFractionDigits: 0,
+                })
+              : output.hourlyFailureRatePerMillionHr.toFixed(2)
+          } /10⁶h`,
+          subtext: (
+            <>
+              λ<sub>B</sub> = {output.baseFailureRateLambdaB.toFixed(1)}
+            </>
+          ),
+          statusIndicator: 'normal',
+          tooltip: 'Converted hourly failure rate per million operating hours.',
+        },
+        {
+          label: 'Implied Mean Life (MTTF)',
+          value: Number.isFinite(output.impliedMeanHours)
+            ? `${
+                output.impliedMeanHours >= 10000
+                  ? output.impliedMeanHours.toLocaleString('en-US', {
                       maximumFractionDigits: 0,
                     })
-                  : output.baseFailureRateLambdaB.toFixed(3)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">{output.primaryUnit}</div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Predicted λ
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-blue-700 tabular-nums">
-                {output.primaryFailureRate >= 1000
-                  ? output.primaryFailureRate.toLocaleString('en-US', {
-                      maximumFractionDigits: 0,
-                    })
-                  : output.primaryFailureRate.toFixed(3)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">{output.primaryUnit}</div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Hourly Rate
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {output.hourlyFailureRatePerMillionHr >= 1000
-                  ? output.hourlyFailureRatePerMillionHr.toLocaleString('en-US', {
-                      maximumFractionDigits: 0,
-                    })
-                  : output.hourlyFailureRatePerMillionHr.toFixed(2)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">failures / 10⁶ hr</div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Implied MTTF
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-emerald-700 tabular-nums">
-                {Number.isFinite(output.impliedMeanHours)
-                  ? output.impliedMeanHours >= 10000
-                    ? output.impliedMeanHours.toLocaleString('en-US', {
-                        maximumFractionDigits: 0,
-                      })
-                    : output.impliedMeanHours.toFixed(1)
-                  : '∞'}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">Operating Hours</div>
-            </div>
-          </div>
-
-          <FactorContributionChart
-            title="NSWC-11 Ch. 8 Gear / Spline Multiplying Factor Profile"
-            subtitle="Speed (C_GS), Load (C_GP), Misalignment (C_GA), Viscosity (C_GL), Temp (C_GT) & AGMA (C_GV)"
-            data={factorChartData}
-          />
-
-          <GlassBoxTraceCard
-            title="Glass-Box Gear & Spline Trace (NSWC-11 Ch. 8)"
-            steps={output.traceSteps}
-            copyHeader={`MECH-RELY Lite — NSWC-11 ${input.modelKind.toUpperCase()} Trace (${input.designation ?? 'Custom'})`}
-          />
-        </div>
-      </div>
-    </div>
+                  : output.impliedMeanHours.toFixed(1)
+              } hrs`
+            : '∞ hrs',
+          subtext: Number.isFinite(output.impliedMeanHours)
+            ? `~${mttfYears >= 100 ? mttfYears.toFixed(0) : mttfYears.toFixed(1)} yrs continuous`
+            : 'Zero predicted failure rate',
+          statusIndicator: output.impliedMeanHours < 5000 ? 'warning' : 'normal',
+          tooltip: 'Expected continuous service hours before tooth fatigue/wear failure.',
+        },
+      ]}
+      engineeringSummary={
+        <>
+          Expected gear/spline MTTF is{' '}
+          <strong className="text-[#0F172A]">
+            {Number.isFinite(mttfYears) ? `~${mttfYears.toFixed(1)} years` : 'infinite'}
+          </strong>{' '}
+          at {input.operatingSpeedRpm} RPM; dominant multiplier is{' '}
+          <strong className="text-[#0F172A]">
+            {topDriver?.shortLabel ?? 'Baseline'} ({topDriver?.value.toFixed(2) ?? '1.00'}×)
+          </strong>
+          .
+        </>
+      }
+      validation={output.validation}
+      componentTitle={input.designation ?? input.modelKind}
+      spec3D={{
+        kind: 'gear',
+        telemetry: gearTelemetry,
+        params: {
+          modelKind: input.modelKind,
+          teethPinion,
+          teethGear,
+          faceWidthScale,
+          operatingSpeedRpm: input.operatingSpeedRpm,
+          designSpeedRpm: input.designSpeedRpm,
+          operatingLoadLbs: input.operatingLoadLbs,
+          designLoadLbs: input.designLoadLbs,
+          misalignmentDeg: input.misalignmentDeg,
+          maxFactor: maxGearFactor,
+        },
+      }}
+      schematic2DSvg={<GearSchematicSvg kind={input.modelKind} />}
+      curveTabLabel="Factor Breakdown"
+      traceSteps={output.traceSteps}
+      traceCopyHeader={`MECH-RELY — NSWC-11 ${input.modelKind.toUpperCase()} Trace (${
+        input.designation ?? 'Custom'
+      })`}
+      assumptions={nswc11GearsModel.assumptions}
+      reference={reference}
+      curveSlot={
+        <FactorContributionChart
+          title="NSWC-11 Ch. 8 Gear / Spline Multiplying Factor Profile"
+          subtitle="Normalized multiplying factors relative to baseline rating (dashed line = 1.0×)"
+          data={factorChartData}
+        />
+      }
+    />
   );
 }

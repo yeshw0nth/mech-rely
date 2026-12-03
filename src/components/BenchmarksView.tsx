@@ -1,10 +1,13 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ArrowRight, CheckCircle2, ShieldCheck, XCircle } from 'lucide-react';
 import { iso281Model, type Iso281Input } from '../lib/models/iso281';
+import { nswc11FastenersModel, type Nswc11FastenerInput } from '../lib/models/nswc11_fasteners';
 import { nswc11GearsModel, type Nswc11GearInput } from '../lib/models/nswc11_gears';
 import { nswc11SealsModel, type Nswc11SealInput } from '../lib/models/nswc11_seals';
+import { nswc11ShaftsModel, type Nswc11ShaftInput } from '../lib/models/nswc11_shafts';
 import { nswc11SpringsModel, type Nswc11SpringInput } from '../lib/models/nswc11_springs';
 import type { ActiveModelDomain, AnyModelInput } from '../types/domain';
+import { MathFormula } from './ui/MathFormula';
 
 interface BenchmarksViewProps {
   onLoadBenchmark: (domain: ActiveModelDomain, input: AnyModelInput, bearingId?: string) => void;
@@ -16,22 +19,30 @@ interface BenchmarkDefinition {
   bearingId?: string;
   name: string;
   standardRef: string;
-  inputSummary: string;
+  inputSummary: ReactNode;
   expectedValue: number;
-  unit: string;
-  run: () => { calculated: number; input: AnyModelInput; formulaNote: string };
+  unit: ReactNode;
+  run: () => { calculated: number; input: AnyModelInput; formulaTex: string };
 }
 
-const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
+const VERIFIED_BENCHMARKS: BenchmarkDefinition[] = [
   {
     id: 'bm-1-iso281-ball',
     domain: 'bearing',
     bearingId: 'skf-6206',
     name: '1. SKF 6206 Centrifugal Pump Bearing (Ball)',
     standardRef: 'ISO 281:2007 (p = 3, R = 90%)',
-    inputSummary: 'C = 20.3 kN, P = 3.5 kN, n = 1450 RPM, a_ISO = 1.50',
+    inputSummary: (
+      <>
+        C = 20.3 kN, P = 3.5 kN, n = 1450 RPM, a<sub>ISO</sub> = 1.50
+      </>
+    ),
     expectedValue: 2242.6667,
-    unit: 'L10h (hours)',
+    unit: (
+      <>
+        L<sub>10h</sub> (hours)
+      </>
+    ),
     run: () => {
       const input: Iso281Input = {
         designation: 'SKF 6206',
@@ -51,7 +62,7 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
       return {
         calculated: out.l10Hours,
         input,
-        formulaNote: 'L10 = (20.3/3.5)^3 = 195.112 M rev; L10h = (10^6 / (60 × 1450)) × 195.112',
+        formulaTex: String.raw`L_{10} = \left(\frac{20.3}{3.5}\right)^3 = 195.112\;\text{M rev}, \quad L_{10h} = \frac{10^6}{60 \times 1450} \times 195.112`,
       };
     },
   },
@@ -61,9 +72,17 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
     bearingId: 'skf-nu-206-ecp',
     name: '2. SKF NU 206 ECP Gearbox Roller Bearing',
     standardRef: 'ISO 281:2007 (p = 10/3, R = 95%)',
-    inputSummary: 'C = 44.0 kN, P = 8.8 kN, n = 1200 RPM, a1 = 0.64, a_ISO = 2.0',
+    inputSummary: (
+      <>
+        C = 44.0 kN, P = 8.8 kN, n = 1200 RPM, a<sub>1</sub> = 0.64, a<sub>ISO</sub> = 2.0
+      </>
+    ),
     expectedValue: 213.7471,
-    unit: 'L10 (M rev)',
+    unit: (
+      <>
+        L<sub>10</sub> (M rev)
+      </>
+    ),
     run: () => {
       const input: Iso281Input = {
         designation: 'SKF NU 206 ECP',
@@ -83,7 +102,7 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
       return {
         calculated: out.l10MillionRev,
         input,
-        formulaNote: 'L10 = (44.0 / 8.8)^(10/3) = 5^(3.3333) = 213.7471 M rev',
+        formulaTex: String.raw`L_{10} = \left(\frac{44.0}{8.8}\right)^{10/3} = 5^{3.3333} = 213.7471\;\text{M rev}`,
       };
     },
   },
@@ -92,9 +111,18 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
     domain: 'spring',
     name: '3. Helical Compression Spring Baseline',
     standardRef: 'NSWC-11 Ch. 4 Sec. 4.4.1 Eq. (4-6)',
-    inputSummary: 'GM=11.5e6, TS=190k, Dw=0.085", Dc=0.58", Na=14, δ=1.07", CR=300 cpm',
+    inputSummary: (
+      <>
+        G<sub>M</sub>=11.5×10<sup>6</sup>, T<sub>S</sub>=190k, D<sub>W</sub>=0.085&quot;, D
+        <sub>C</sub>=0.58&quot;, N<sub>a</sub>=14, δ=1.07&quot;, CR=300 cpm
+      </>
+    ),
     expectedValue: 23.7936,
-    unit: 'λ_SP (/10⁶ hr)',
+    unit: (
+      <>
+        λ<sub>SP</sub> (/10⁶ hr)
+      </>
+    ),
     run: () => {
       const input: Nswc11SpringInput = {
         designation: 'NSWC-11 Ch. 4 Nominal Compression Spring',
@@ -121,7 +149,7 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
       return {
         calculated: out.failureRatePerMillionHours,
         input,
-        formulaNote: 'λ_SP = 23.8 × 1^7 × (KW=1.21889/1.219)^3 = 23.7936 failures/10^6 hr',
+        formulaTex: String.raw`\lambda_{SP} = 23.8 \times 1^7 \times \left(\frac{K_W = 1.21889}{1.219}\right)^3 = 23.7936\;\text{failures}/10^6\text{ hr}`,
       };
     },
   },
@@ -130,9 +158,17 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
     domain: 'seal',
     name: '4. Static Circular O-Ring Seal',
     standardRef: 'NSWC-11 Ch. 3 Sec. 3.2.3 Eq. (3-7)',
-    inputSummary: 'ΔP=1500 psi, Qf=0.055 in³/m, D_SL=1.0", M/C=0.55, f=15 µin, FR=10 GPM',
+    inputSummary: (
+      <>
+        ΔP=1500 psi, Q<sub>f</sub>=0.055 in³/m, D<sub>SL</sub>=1.0&quot;, M/C=0.55, f=15 µin, FR=10 GPM
+      </>
+    ),
     expectedValue: 0.0213,
-    unit: 'λ_SE (/10⁶ hr)',
+    unit: (
+      <>
+        λ<sub>SE</sub> (/10⁶ hr)
+      </>
+    ),
     run: () => {
       const input: Nswc11SealInput = {
         designation: 'NSWC-11 Ch. 3 Benchmark Static Seal',
@@ -160,7 +196,7 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
       return {
         calculated: out.failureRatePerMillionHours,
         input,
-        formulaNote: 'λ_SE = 2.4 × 0.25(CP) × 1.0(CQ) × 1.42(CDL) × 1.0(CH) × 0.25(CF) × 1.0(CV) × 1.0(CT) × 0.1(CN) = 0.0213',
+        formulaTex: String.raw`\lambda_{SE} = 2.4 \cdot 0.25(C_P) \cdot 1.0(C_Q) \cdot 1.42(C_{DL}) \cdot 1.0(C_H) \cdot 0.25(C_F) \cdot 1.0(C_\nu) \cdot 1.0(C_T) \cdot 0.1(C_N) = 0.0213`,
       };
     },
   },
@@ -169,9 +205,18 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
     domain: 'gear',
     name: '5. Spur Gear Mesh Baseline (10⁸-Rev Life)',
     standardRef: 'NSWC-11 Ch. 8 Sec. 8.4 Eq. (8-2)',
-    inputSummary: 'Vo=Vd=1000 RPM, Lo=500 lb, Ld=1000 lb, AE=0.006 rad, T=150°F, CGV=1.0',
+    inputSummary: (
+      <>
+        V<sub>o</sub>=V<sub>d</sub>=1000 RPM, L<sub>O</sub>=500 lb, L<sub>D</sub>=1000 lb, A
+        <sub>E</sub>=0.006 rad, T=150°F, C<sub>GV</sub>=1.0
+      </>
+    ),
     expectedValue: 1200.0,
-    unit: 'λ_G (/10⁶ hr)',
+    unit: (
+      <>
+        λ<sub>G</sub> (/10⁶ hr)
+      </>
+    ),
     run: () => {
       const input: Nswc11GearInput = {
         designation: 'NSWC-11 Ch. 8 Benchmark Spur Gear',
@@ -195,7 +240,97 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
       return {
         calculated: out.primaryFailureRate,
         input,
-        formulaNote: 'λ_G,B = (1000×60×10^6)/10^8 = 600; C_GS = 1 + 1^0.7 = 2.0; λ_G = 600 × 2.0 × 1^5 = 1200.0',
+        formulaTex: String.raw`\lambda_{G,B} = \frac{1000 \times 60 \times 10^6}{10^8} = 600; \quad C_{GS} = 1 + 1^{0.7} = 2.0; \quad \lambda_G = 600 \times 2.0 \times 1^5 = 1200.0`,
+      };
+    },
+  },
+  {
+    id: 'bm-6-nswc-fastener',
+    domain: 'fastener',
+    name: '6. M10 ISO 8.8 Pump Casing Fastener',
+    standardRef: 'NSWC-11 Ch. 16 Sec. 16.4 Eq. (16-6)',
+    inputSummary: (
+      <>
+        ISO Class 8.8 (λ<sub>F,B</sub>=0.101), Axial UTS≤220 kpsi (C<sub>L</sub>=1.09), T<sub>O</sub>
+        =150°F (C<sub>T</sub>=1.0), Med/Norm (C<sub>I</sub>=1.25), Rolled (C<sub>K</sub>=3.0)
+      </>
+    ),
+    expectedValue: 0.4128375,
+    unit: (
+      <>
+        λ<sub>F</sub> (/10⁶ hr)
+      </>
+    ),
+    run: () => {
+      const input: Nswc11FastenerInput = {
+        designation: 'M10 × 1.5 Casing Stud (ISO 8.8)',
+        gradeId: 'iso-8.8',
+        majorDiameterIn: 10 / 25.4,
+        threadsPerInch: 25.4 / 1.5,
+        effectiveLengthIn: 45 / 25.4,
+        appliedTorqueInLb: 48 / 0.112984829,
+        torqueCoefficientC: 0.20,
+        operatingTempF: 150,
+        ultimateStrengthKpsi: 116,
+        loadType: 'axial',
+        impactCategory: 'medium',
+        vibrationMode: 'normal',
+        threadProcess: 'rolled',
+        useTableStandardSize: true,
+      };
+      const out = nswc11FastenersModel.calculate(input);
+      return {
+        calculated: out.failureRatePerMillionHours,
+        input,
+        formulaTex: String.raw`\lambda_F = 0.101 \cdot 1.0(C_{SZ}) \cdot 1.09(C_L) \cdot 1.0(C_T) \cdot 1.25(C_I) \cdot 3.0(C_K) = 0.4128`,
+      };
+    },
+  },
+  {
+    id: 'bm-7-nswc-shaft',
+    domain: 'shaft',
+    name: '7. Stepped Alloy Steel Pump Shaft (Ground)',
+    standardRef: 'NSWC-11 Ch. 20 Sec. 20.4 Eq. (20-3)',
+    inputSummary: (
+      <>
+        N=10⁹ cyc, Ground (C<sub>f</sub>=0.89), T=150°F, d=1.0&quot;, D=1.2&quot;, r=0.1&quot;,
+        L₁=6&quot;, F=500 lb, b=0.007&quot;, 1000 RPM
+      </>
+    ),
+    expectedValue: 5.936993,
+    unit: (
+      <>
+        λ<sub>SH,hr</sub> (/10⁶ hr)
+      </>
+    ),
+    run: () => {
+      const input: Nswc11ShaftInput = {
+        designation: 'NSWC-11 Ch. 20 Benchmark Stepped Shaft',
+        materialName: 'Alloy Steel (AISI 4140 / EN24)',
+        surfaceFinish: 'ground',
+        applicationKind: 'pump',
+        tensileStrengthKpsi: 100,
+        modulusElasticityMpsi: 30,
+        designCycles: 1e9,
+        transmittedHp: 10,
+        rpm: 1000,
+        radialLoadLb: 500,
+        allowableDeflectionIn: 0.007,
+        primaryLengthIn: 6.0,
+        smallDiameterIn: 1.0,
+        shoulderLengthIn: 0.0,
+        largeDiameterIn: 1.2,
+        filletRadiusIn: 0.1,
+        operatingTempF: 150,
+        hasGrooves: false,
+        grooveDepthIn: 0.05,
+        grooveRadiusIn: 0.025,
+      };
+      const out = nswc11ShaftsModel.calculate(input);
+      return {
+        calculated: out.hourlyFailureRatePerMillionHr,
+        input,
+        formulaTex: String.raw`\lambda_{SH} = 0.001 \cdot 0.89(C_f) \cdot 1.0(C_T) \cdot 0.04505(C_{DY}) \cdot 2.4679(C_{SC}) = 9.895\times 10^{-5}\;/10^6\text{ cyc} \;\Rightarrow\; 5.9370\;/10^6\text{ hr}`,
       };
     },
   },
@@ -204,17 +339,18 @@ const FIVE_BENCHMARKS: BenchmarkDefinition[] = [
 export function BenchmarksView({ onLoadBenchmark }: BenchmarksViewProps) {
   const rows = useMemo(
     () =>
-      FIVE_BENCHMARKS.map((bm) => {
+      VERIFIED_BENCHMARKS.map((bm) => {
         const res = bm.run();
         const pctErr =
-          (Math.abs(res.calculated - bm.expectedValue) / Math.max(1e-12, Math.abs(bm.expectedValue))) *
+          (Math.abs(res.calculated - bm.expectedValue) /
+            Math.max(1e-12, Math.abs(bm.expectedValue))) *
           100;
         const pass = pctErr < 0.01;
         return {
           bm,
           calculated: res.calculated,
           input: res.input,
-          formulaNote: res.formulaNote,
+          formulaTex: res.formulaTex,
           pctErr,
           pass,
         };
@@ -225,23 +361,23 @@ export function BenchmarksView({ onLoadBenchmark }: BenchmarksViewProps) {
   const passCount = rows.filter((r) => r.pass).length;
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="space-y-6">
+      <div className="bg-white rounded-md border border-[#D1D5DB] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            Live Verification Benchmarks (5 Textbook &amp; NSWC-11 Examples)
+          <h2 className="text-base font-semibold text-[#0F172A] flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[#15803D]" />
+            Live Verification Benchmarks (7 Textbook &amp; NSWC-11 Examples)
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Executes live TypeScript math kernels on load against closed-form analytical targets
+          <p className="text-xs text-slate-600 mt-1">
+            Executed live against <code className="font-mono">src/lib/models/</code> on load
             (Pass criterion: % Error &lt; 0.01%)
           </p>
         </div>
         <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-mono font-semibold shrink-0 ${
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-mono font-semibold shrink-0 tabular-nums ${
             passCount === rows.length
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-              : 'bg-red-50 border-red-200 text-red-700'
+              ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#15803D]'
+              : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
           }`}
         >
           <CheckCircle2 className="w-4 h-4" />
@@ -250,63 +386,69 @@ export function BenchmarksView({ onLoadBenchmark }: BenchmarksViewProps) {
       </div>
 
       {/* PASS / FAIL Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white rounded-md border border-[#D1D5DB] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">
-                <th className="py-3 px-4">Benchmark Example</th>
-                <th className="py-3 px-3">Standard / Section</th>
-                <th className="py-3 px-3 font-mono text-right">Expected</th>
-                <th className="py-3 px-3 font-mono text-right">Calculated (Live TS)</th>
-                <th className="py-3 px-3 font-mono text-right">% Error</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-4 text-right">Action</th>
+              <tr className="border-b border-[#D1D5DB] bg-[#F0F2F5] text-[11px] uppercase tracking-wider text-slate-600 font-semibold h-12">
+                <th className="py-3 px-6">Benchmark Example</th>
+                <th className="py-3 px-4">Standard / Section</th>
+                <th className="py-3 px-4 font-mono text-right">Expected</th>
+                <th className="py-3 px-4 font-mono text-right">Calculated</th>
+                <th className="py-3 px-4 font-mono text-right">% Error</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-6 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {rows.map(({ bm, calculated, input, formulaNote, pctErr, pass }) => (
-                <tr key={bm.id} className="hover:bg-slate-50/70 transition-colors align-top">
-                  <td className="py-3 px-4">
-                    <div className="font-bold text-slate-900">{bm.name}</div>
-                    <div className="text-[11px] text-slate-500 mt-0.5">{bm.inputSummary}</div>
-                    <div className="font-mono text-[10.5px] text-slate-600 mt-1 bg-slate-50 border border-slate-200/80 rounded px-2 py-1">
-                      {formulaNote}
+            <tbody className="divide-y divide-[#D1D5DB]">
+              {rows.map(({ bm, calculated, input, formulaTex, pctErr, pass }) => (
+                <tr key={bm.id} className="hover:bg-[#F6F7F9] transition-colors align-top">
+                  <td className="py-4 px-6">
+                    <div className="font-semibold text-[#0F172A] text-sm">{bm.name}</div>
+                    <div className="text-xs text-slate-600 mt-0.5">{bm.inputSummary}</div>
+                    <div className="text-slate-800 mt-2 bg-[#F6F7F9] border border-[#D1D5DB] rounded px-3 py-2 overflow-x-auto">
+                      <MathFormula inline tex={formulaTex} />
                     </div>
                   </td>
-                  <td className="py-3 px-3 text-slate-600 font-medium whitespace-nowrap">
+                  <td className="py-4 px-4 text-slate-700 font-medium whitespace-nowrap">
                     {bm.standardRef}
                   </td>
-                  <td className="py-3 px-3 font-mono text-right tabular-nums whitespace-nowrap">
-                    <div className="font-semibold text-slate-900">{bm.expectedValue.toFixed(4)}</div>
-                    <div className="text-[10px] text-slate-400">{bm.unit}</div>
+                  <td className="py-4 px-4 font-mono text-right tabular-nums whitespace-nowrap">
+                    <div className="font-semibold text-[#0F172A]">
+                      {bm.expectedValue.toFixed(4)}
+                    </div>
+                    <div className="text-[11px] text-slate-500">{bm.unit}</div>
                   </td>
-                  <td className="py-3 px-3 font-mono text-right tabular-nums whitespace-nowrap">
-                    <div className="font-bold text-blue-700">{calculated.toFixed(4)}</div>
-                    <div className="text-[10px] text-slate-400">{bm.unit}</div>
+                  <td className="py-4 px-4 font-mono text-right tabular-nums whitespace-nowrap">
+                    <div className="font-bold text-[#0F172A]">{calculated.toFixed(4)}</div>
+                    <div className="text-[11px] text-slate-500">{bm.unit}</div>
                   </td>
-                  <td className="py-3 px-3 font-mono text-right tabular-nums whitespace-nowrap">
+                  <td className="py-4 px-4 font-mono text-right tabular-nums whitespace-nowrap text-[#0F172A]">
                     {pctErr.toFixed(5)}%
                   </td>
-                  <td className="py-3 px-3 whitespace-nowrap">
+                  <td className="py-4 px-4 whitespace-nowrap">
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[11px] font-bold border ${
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-mono text-[11px] font-semibold border ${
                         pass
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-red-50 text-red-700 border-red-200'
+                          ? 'bg-[#ECFDF5] text-[#15803D] border-[#A7F3D0]'
+                          : 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]'
                       }`}
                     >
-                      {pass ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                      {pass ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5" />
+                      )}
                       {pass ? 'PASS' : 'FAIL'}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                  <td className="py-4 px-6 text-right whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onLoadBenchmark(bm.domain, input, bm.bearingId)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-medium cursor-pointer"
                     >
-                      Inspect <ArrowRight className="w-3 h-3" />
+                      Inspect <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -316,27 +458,33 @@ export function BenchmarksView({ onLoadBenchmark }: BenchmarksViewProps) {
         </div>
       </div>
 
-      {/* ISO 281:2007 vs NSWC-11 Ch. 7 Audit Note */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-2">
-        <h3 className="text-sm font-bold text-slate-900">
-          Standard Reconciliation: ISO 281:2007 vs. NSWC-11 Chapter 7 (MATH_SPEC.md)
+      {/* ISO 281 vs NSWC-11 Ch. 7 Reconciliation */}
+      <div className="bg-white rounded-md border border-[#D1D5DB] p-6 space-y-4">
+        <h3 className="text-sm font-semibold text-[#0F172A]">
+          Standard Reconciliation: ISO 281:2007 vs. NSWC-11 Chapter 7
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-700 pt-1">
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <div className="font-bold text-slate-900 mb-1">1. Roller Exponent</div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-700 leading-relaxed">
+          <div className="p-4 rounded bg-[#F0F2F5] border border-[#D1D5DB]">
+            <div className="font-semibold text-[#0F172A] mb-1">1. Roller Exponent</div>
             ISO 281:2007 uses exact <span className="font-mono font-semibold">p = 10/3 (3.333)</span>{' '}
-            for roller bearings, whereas NSWC-11 Eq. (7-1) rounds to{' '}
+            for roller bearings; NSWC-11 Eq. (7-1) rounds to{' '}
             <span className="font-mono font-semibold">y = 3.3</span>.
           </div>
-          <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-            <div className="font-bold text-slate-900 mb-1">2. Life vs. Failure Rate</div>
-            ISO 281 outputs survival-quantile fatigue life (<span className="font-mono">L₁₀, L₁₀m</span>),
-            NOT constant-failure-rate MTBF. NSWC-11 converts via <span className="font-mono">C_R = 0.29 (L₅₀)</span> as an assembly-sum heuristic.
+          <div className="p-4 rounded bg-[#F0F2F5] border border-[#D1D5DB]">
+            <div className="font-semibold text-[#0F172A] mb-1">2. Life vs. Failure Rate</div>
+            ISO 281 outputs survival-quantile fatigue life (
+            <span className="font-mono">
+              L<sub>10</sub>, L<sub>10m</sub>
+            </span>
+            ), NOT constant-failure-rate MTBF.
           </div>
-          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-950">
-            <div className="font-bold mb-1">3. NSWC-11 [VERIFY] Unit Bug</div>
-            NSWC-11 p. 7-11 writes <span className="font-mono">λ_BE,B = 1/L₁₀ₕ</span> while labeling units
-            as failures/10⁶ hr (missing the 10⁶ numerator). MECH-RELY Lite flags this explicitly.
+          <div className="p-4 rounded bg-[#FFFBEB] border border-[#FDE68A] text-[#78350F]">
+            <div className="font-semibold mb-1">3. NSWC-11 [VERIFY] Unit Bug</div>
+            NSWC-11 p. 7-11 writes{' '}
+            <span className="font-mono">
+              λ<sub>BE,B</sub> = 1/L<sub>10h</sub>
+            </span>{' '}
+            while stating units as failures/10<sup>6</sup> hr (missing 10<sup>6</sup> numerator).
           </div>
         </div>
       </div>

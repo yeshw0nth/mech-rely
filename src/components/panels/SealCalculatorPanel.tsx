@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
 import {
   SEAL_CONTAMINANT_PRESETS,
   SEAL_FLUID_PRESETS,
@@ -8,21 +7,41 @@ import {
   type Nswc11SealInput,
   type SealCategory,
 } from '../../lib/models/nswc11_seals';
-import type { SealComponent } from '../../types/domain';
 import {
-  FactorContributionChart,
-  GlassBoxTraceCard,
-  GuardrailBanner,
-  SaveAndPrintActions,
-  type FactorChartDatum,
-} from './SharedModuleUI';
+  cToF,
+  fToC,
+  gpmToLpm,
+  in3MinToMlMin,
+  inToMm,
+  lpmToGpm,
+  microInToMicroM,
+  microMToMicroIn,
+  mlMinToIn3Min,
+  mmToIn,
+  mpaToPsi,
+  psiToMpa,
+  pvImpToSi,
+  pvSiToImp,
+  roundClean,
+  viscImpToPaS,
+  viscPaSToImp,
+  type UnitSystem,
+} from '../../lib/units';
+import type { ReferenceModelEntry, SealComponent } from '../../types/domain';
+import { UnitInput } from '../ui/Primitives';
+import { SealSchematicSvg } from '../ui/TechnicalSchematics';
+import { InspectorAccordion, WorkbenchShell } from '../ui/WorkbenchShell';
+import { FactorContributionChart, type FactorChartDatum } from './SharedModuleUI';
 
 interface SealCalculatorPanelProps {
   seals: SealComponent[];
   input: Nswc11SealInput;
+  reference: ReferenceModelEntry | null;
+  unitSystem: UnitSystem;
   onChangeInput: (next: Nswc11SealInput) => void;
-  onSaveManual: () => void;
-  onPrint: () => void;
+  onBrowseCatalogue: () => void;
+  onReset: () => void;
+  onSaveRun: () => void;
 }
 
 const SEAL_CATEGORIES: { id: SealCategory; label: string }[] = [
@@ -35,32 +54,63 @@ const SEAL_CATEGORIES: { id: SealCategory; label: string }[] = [
 export function SealCalculatorPanel({
   seals,
   input,
+  reference,
+  unitSystem,
   onChangeInput,
-  onSaveManual,
-  onPrint,
+  onBrowseCatalogue,
+  onReset,
+  onSaveRun,
 }: SealCalculatorPanelProps) {
   const [selectedFluid, setSelectedFluid] = useState<string>('MIL-H-83282');
-  const [useFluidLookup, setUseFluidLookup] = useState<boolean>(input.cNuOverride !== undefined);
+  const [useFluidLookup, setUseFluidLookup] = useState<boolean>(
+    input.cNuOverride !== undefined
+  );
 
   const output = useMemo(() => nswc11SealsModel.calculate(input), [input]);
 
+  const isSi = unitSystem === 'si';
+  const lenUnit = isSi ? 'mm' : 'in';
+  const pressUnit = isSi ? 'MPa' : 'psi';
+  const tempUnit = isSi ? '°C' : '°F';
+  const leakUnit = isSi ? 'mL/min' : 'in³/m';
+  const finishUnit = isSi ? 'µm' : 'µin';
+  const flowUnit = isSi ? 'L/min' : 'GPM';
+  const viscUnit = isSi ? 'Pa·s' : 'lbf·m/in²';
+  const pvUnit = isSi ? 'MPa·m/s' : 'psi·fpm';
+
   const factorChartData = useMemo<FactorChartDatum[]>(() => {
     const f = output.factors;
-    const items: FactorChartDatum[] = [
-      { name: 'C_P', value: Number(f.CP.toFixed(4)) },
-      { name: 'C_Q', value: Number(f.CQ.toFixed(4)) },
-      { name: 'C_DL', value: Number(f.CDL.toFixed(4)) },
-      { name: 'C_H', value: Number(f.CH.toFixed(4)) },
-      { name: 'C_F', value: Number(f.CF.toFixed(4)) },
-      { name: 'C_V', value: Number(f.CV.toFixed(4)) },
-      { name: 'C_T', value: Number(f.CT.toFixed(4)) },
-      { name: 'C_N', value: Number(f.CN.toFixed(4)) },
-      { name: 'C_PV', value: Number(f.CPV.toFixed(4)) },
+    return [
+      { shortLabel: 'Pressure', symbolBase: 'C', symbolSub: 'P', value: Number(f.CP.toFixed(4)) },
+      { shortLabel: 'Leakage', symbolBase: 'C', symbolSub: 'Q', value: Number(f.CQ.toFixed(4)) },
+      { shortLabel: 'Size', symbolBase: 'C', symbolSub: 'DL', value: Number(f.CDL.toFixed(4)) },
+      { shortLabel: 'Contact', symbolBase: 'C', symbolSub: 'H', value: Number(f.CH.toFixed(4)) },
+      { shortLabel: 'Finish', symbolBase: 'C', symbolSub: 'F', value: Number(f.CF.toFixed(4)) },
+      { shortLabel: 'Viscosity', symbolBase: 'C', symbolSub: 'ν', value: Number(f.CV.toFixed(4)) },
+      { shortLabel: 'Thermal', symbolBase: 'C', symbolSub: 'T', value: Number(f.CT.toFixed(4)) },
+      { shortLabel: 'Contam.', symbolBase: 'C', symbolSub: 'N', value: Number(f.CN.toFixed(4)) },
+      { shortLabel: 'PV Duty', symbolBase: 'C', symbolSub: 'PV', value: Number(f.CPV.toFixed(4)) },
     ];
-    return items;
   }, [output.factors]);
 
+  const matchedCatalogueId = useMemo(() => {
+    const match = seals.find(
+      (s) =>
+        s.designation === input.designation &&
+        Math.abs(s.pressureDiffPsi - input.pressureDiffPsi) < 1 &&
+        Math.abs(s.ratedTempF - input.ratedTempF) < 1 &&
+        Math.abs(s.surfaceFinishMicroIn - input.surfaceFinishMicroIn) < 0.5
+    );
+    return match ? match.id : 'custom';
+  }, [seals, input]);
+
+  const matchedMaterialName = useMemo(() => {
+    const mat = SEAL_MATERIAL_PRESETS.find((m) => m.ratedTempF === input.ratedTempF);
+    return mat ? mat.name : 'custom';
+  }, [input.ratedTempF]);
+
   const handleLoadCatalogPreset = (id: string) => {
+    if (id === 'custom') return;
     const s = seals.find((item) => item.id === id);
     if (!s) return;
     const cat: SealCategory =
@@ -80,236 +130,263 @@ export function SealCalculatorPanel({
   };
 
   const fluidTemps = SEAL_FLUID_PRESETS[selectedFluid] ?? [];
+  const mttfYears = Number.isFinite(output.impliedMeanHours) ? output.impliedMeanHours / 8760 : 0;
+  const topDriver = [...factorChartData].sort((a, b) => b.value - a.value)[0];
+  const sealTelemetry = `ΔP ${
+    isSi ? `${roundClean(psiToMpa(input.pressureDiffPsi), 1)} MPa` : `${input.pressureDiffPsi} psi`
+  } · T ${
+    isSi ? `${roundClean(fToC(input.operatingTempF), 0)}°C` : `${input.operatingTempF}°F`
+  } · λ ${output.failureRatePerMillionHours.toFixed(3)} /10⁶h`;
 
   return (
-    <div className="space-y-5">
-      <GuardrailBanner validation={output.validation} />
-
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="no-print xl:col-span-5 bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+    <WorkbenchShell
+      presetSelectSlot={
+        <select
+          value={matchedCatalogueId}
+          onChange={(e) => handleLoadCatalogPreset(e.target.value)}
+          className="w-full rounded border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] focus:border-[#1D4ED8] focus:outline-none"
+        >
+          {seals.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.designation} ({s.subType} · ΔP ={' '}
+              {isSi
+                ? `${roundClean(psiToMpa(s.pressureDiffPsi), 1)} MPa`
+                : `${s.pressureDiffPsi} psi`}
+              )
+            </option>
+          ))}
+          {matchedCatalogueId === 'custom' && (
+            <option value="custom">Custom / Modified Seal Duty</option>
+          )}
+        </select>
+      }
+      onBrowseCatalogue={onBrowseCatalogue}
+      onReset={onReset}
+      onSaveRun={onSaveRun}
+      accordionsSlot={
+        <>
+          <InspectorAccordion
+            title="Geometry & Finish"
+            summary={`${input.sealCategory} · f=${input.surfaceFinishMicroIn} µin`}
+            defaultOpen={true}
+          >
             <div>
-              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-                NSWC-11 Ch. 3 Seal &amp; Gasket Parameters
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Static, Dynamic &amp; Mechanical face seals (Tables 3-3 to 3-7)
-              </p>
-            </div>
-            <span className="font-mono text-[11px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-200 font-semibold">
-              NSWC Ch. 3
-            </span>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Catalogue Seal Preset
-            </label>
-            <select
-              value=""
-              onChange={(e) => handleLoadCatalogPreset(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium"
-            >
-              <option value="" disabled>
-                Load sample seal from Catalogue...
-              </option>
-              {seals.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.designation} ({s.subType})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Seal Configuration Model
-            </label>
-            <select
-              value={input.sealCategory}
-              onChange={(e) =>
-                onChangeInput({ ...input, sealCategory: e.target.value as SealCategory })
-              }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium"
-            >
-              {SEAL_CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Pressure ΔP (psi)
-              </label>
-              <input
-                type="number"
-                step="50"
-                min="0"
-                value={input.pressureDiffPsi}
-                onChange={(e) =>
-                  onChangeInput({ ...input, pressureDiffPsi: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Allowable Leak Q_f (in³/min)
-              </label>
-              <input
-                type="number"
-                step="0.005"
-                min="0"
-                value={input.allowableLeakageIn3Min}
-                onChange={(e) =>
-                  onChangeInput({ ...input, allowableLeakageIn3Min: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            {input.sealCategory === 'static-gasket' ? (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Gasket Length L (in)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={input.gasketLengthIn}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, gasketLengthIn: Number(e.target.value) })
-                    }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Gasket Width w (in)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.05"
-                    value={input.gasketWidthIn}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, gasketWidthIn: Number(e.target.value) })
-                    }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-              </>
-            ) : (
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Seal Diameter D_SL / d (in)
-                </label>
-                <input
-                  type="number"
-                  step="0.1"
-                  value={input.sealInnerDiameterIn}
-                  onChange={(e) =>
-                    onChangeInput({ ...input, sealInnerDiameterIn: Number(e.target.value) })
-                  }
-                  className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Surface Finish f (µin RMS)
-              </label>
-              <input
-                type="number"
-                step="2"
-                min="1"
-                value={input.surfaceFinishMicroIn}
-                onChange={(e) =>
-                  onChangeInput({ ...input, surfaceFinishMicroIn: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Meyer Hardness M (psi)
-              </label>
-              <input
-                type="number"
-                step="50"
-                value={input.meyerHardnessPsi}
-                onChange={(e) =>
-                  onChangeInput({ ...input, meyerHardnessPsi: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Contact Stress C (psi)
-              </label>
-              <input
-                type="number"
-                step="50"
-                value={input.contactStressPsi}
-                onChange={(e) =>
-                  onChangeInput({ ...input, contactStressPsi: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Material Preset (Table 3-5)
-              </label>
+              <label className="block text-xs font-medium text-slate-600 mb-1">Seal Category</label>
               <select
-                value={
-                  SEAL_MATERIAL_PRESETS.find((m) => m.ratedTempF === input.ratedTempF)?.name ??
-                  'Fluorocarbon'
+                value={input.sealCategory}
+                onChange={(e) =>
+                  onChangeInput({ ...input, sealCategory: e.target.value as SealCategory })
                 }
-                onChange={(e) => {
-                  const m = SEAL_MATERIAL_PRESETS.find((item) => item.name === e.target.value);
-                  if (m) onChangeInput({ ...input, ratedTempF: m.ratedTempF });
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+                className="w-full rounded border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-medium focus:border-[#1D4ED8] focus:outline-none"
               >
-                {SEAL_MATERIAL_PRESETS.map((m) => (
-                  <option key={m.name} value={m.name}>
-                    {m.name} ({m.ratedTempF}°F)
+                {SEAL_CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Operating Temp T_O (°F)
-              </label>
-              <input
-                type="number"
-                step="5"
-                value={input.operatingTempF}
-                onChange={(e) =>
-                  onChangeInput({ ...input, operatingTempF: Number(e.target.value) })
+            <div className="grid grid-cols-2 gap-3">
+              {input.sealCategory === 'static-gasket' ? (
+                <>
+                  <UnitInput
+                    label="Gasket Length L"
+                    value={isSi ? roundClean(inToMm(input.gasketLengthIn), 1) : input.gasketLengthIn}
+                    onChange={(v) =>
+                      onChangeInput({ ...input, gasketLengthIn: isSi ? mmToIn(v) : v })
+                    }
+                    unit={lenUnit}
+                    step={isSi ? 5 : 0.5}
+                  />
+                  <UnitInput
+                    label="Gasket Width w"
+                    value={isSi ? roundClean(inToMm(input.gasketWidthIn), 1) : input.gasketWidthIn}
+                    onChange={(v) =>
+                      onChangeInput({ ...input, gasketWidthIn: isSi ? mmToIn(v) : v })
+                    }
+                    unit={lenUnit}
+                    step={isSi ? 1 : 0.05}
+                  />
+                </>
+              ) : (
+                <UnitInput
+                  label={
+                    <>
+                      Seal Dia D<sub>SL</sub> / d
+                    </>
+                  }
+                  value={
+                    isSi
+                      ? roundClean(inToMm(input.sealInnerDiameterIn), 2)
+                      : roundClean(input.sealInnerDiameterIn, 3)
+                  }
+                  onChange={(v) =>
+                    onChangeInput({ ...input, sealInnerDiameterIn: isSi ? mmToIn(v) : v })
+                  }
+                  unit={lenUnit}
+                  step={isSi ? 2 : 0.1}
+                />
+              )}
+
+              <UnitInput
+                label="Surface Finish f"
+                value={
+                  isSi
+                    ? roundClean(microInToMicroM(input.surfaceFinishMicroIn), 3)
+                    : roundClean(input.surfaceFinishMicroIn, 1)
                 }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                onChange={(v) =>
+                  onChangeInput({
+                    ...input,
+                    surfaceFinishMicroIn: isSi ? microMToMicroIn(v) : v,
+                  })
+                }
+                unit={finishUnit}
+                step={isSi ? 0.05 : 2}
+                min={isSi ? 0.02 : 1}
+              />
+              <UnitInput
+                label="Meyer Hardness M"
+                value={
+                  isSi
+                    ? roundClean(psiToMpa(input.meyerHardnessPsi), 2)
+                    : roundClean(input.meyerHardnessPsi, 1)
+                }
+                onChange={(v) =>
+                  onChangeInput({ ...input, meyerHardnessPsi: isSi ? mpaToPsi(v) : v })
+                }
+                unit={pressUnit}
+                step={isSi ? 0.5 : 50}
+              />
+              <UnitInput
+                label="Contact Stress C"
+                value={
+                  isSi
+                    ? roundClean(psiToMpa(input.contactStressPsi), 2)
+                    : roundClean(input.contactStressPsi, 1)
+                }
+                onChange={(v) =>
+                  onChangeInput({ ...input, contactStressPsi: isSi ? mpaToPsi(v) : v })
+                }
+                unit={pressUnit}
+                step={isSi ? 0.5 : 50}
+              />
+            </div>
+          </InspectorAccordion>
+
+          <InspectorAccordion
+            title="Operating Duty & PV"
+            summary={`ΔP=${isSi ? roundClean(psiToMpa(input.pressureDiffPsi), 1) + ' MPa' : input.pressureDiffPsi + ' psi'}`}
+            defaultOpen={true}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <UnitInput
+                label="Pressure ΔP"
+                value={isSi ? roundClean(psiToMpa(input.pressureDiffPsi), 2) : input.pressureDiffPsi}
+                onChange={(v) =>
+                  onChangeInput({ ...input, pressureDiffPsi: isSi ? mpaToPsi(v) : v })
+                }
+                unit={pressUnit}
+                step={isSi ? 0.5 : 50}
+                min={0}
+              />
+              <UnitInput
+                label={
+                  <>
+                    Allow. Leak Q<sub>f</sub>
+                  </>
+                }
+                value={
+                  isSi
+                    ? roundClean(in3MinToMlMin(input.allowableLeakageIn3Min), 3)
+                    : roundClean(input.allowableLeakageIn3Min, 4)
+                }
+                onChange={(v) =>
+                  onChangeInput({
+                    ...input,
+                    allowableLeakageIn3Min: isSi ? mlMinToIn3Min(v) : v,
+                  })
+                }
+                unit={leakUnit}
+                step={isSi ? 0.05 : 0.005}
+                min={0}
+              />
+              {(input.sealCategory === 'dynamic' || input.sealCategory === 'mechanical') && (
+                <>
+                  <UnitInput
+                    label="Speed V"
+                    value={input.rotationalSpeedRpm}
+                    onChange={(v) => onChangeInput({ ...input, rotationalSpeedRpm: v })}
+                    unit="RPM"
+                    step={100}
+                  />
+                  <UnitInput
+                    label={
+                      <>
+                        Design PV<sub>DS</sub>
+                      </>
+                    }
+                    value={
+                      isSi
+                        ? roundClean(pvImpToSi(input.designPvPsiFpm), 3)
+                        : Math.round(input.designPvPsiFpm)
+                    }
+                    onChange={(v) =>
+                      onChangeInput({ ...input, designPvPsiFpm: isSi ? pvSiToImp(v) : v })
+                    }
+                    unit={pvUnit}
+                    step={isSi ? 0.5 : 5000}
+                  />
+                </>
+              )}
+            </div>
+          </InspectorAccordion>
+
+          <InspectorAccordion
+            title="Environment, Fluid & Thermal"
+            summary={`To=${isSi ? roundClean(fToC(input.operatingTempF), 0) + '°C' : input.operatingTempF + '°F'} · ${input.filterSizeMicrons}µm`}
+            defaultOpen={false}
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  Material T<sub>R</sub> (Table 3-5)
+                </label>
+                <select
+                  value={matchedMaterialName}
+                  onChange={(e) => {
+                    const m = SEAL_MATERIAL_PRESETS.find((item) => item.name === e.target.value);
+                    if (m) onChangeInput({ ...input, ratedTempF: m.ratedTempF });
+                  }}
+                  className="w-full rounded border border-[#D1D5DB] bg-white px-2 py-1.5 text-xs font-medium"
+                >
+                  {SEAL_MATERIAL_PRESETS.map((m) => (
+                    <option key={m.name} value={m.name}>
+                      {m.name} ({isSi ? `${Math.round(fToC(m.ratedTempF))}°C` : `${m.ratedTempF}°F`})
+                    </option>
+                  ))}
+                  {matchedMaterialName === 'custom' && (
+                    <option value="custom">Custom Rated Temp</option>
+                  )}
+                </select>
+              </div>
+              <UnitInput
+                label={
+                  <>
+                    Op. Temp T<sub>O</sub>
+                  </>
+                }
+                value={isSi ? roundClean(fToC(input.operatingTempF), 1) : input.operatingTempF}
+                onChange={(v) => onChangeInput({ ...input, operatingTempF: isSi ? cToF(v) : v })}
+                unit={tempUnit}
+                step={isSi ? 2 : 5}
               />
             </div>
 
-            {/* Viscosity C_nu */}
-            <div className="col-span-2 bg-slate-50 rounded-lg border border-slate-200 p-3 space-y-2">
+            <div className="bg-[#F9FAFB] rounded border border-[#D1D5DB] p-2.5 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-700 flex items-center gap-2 cursor-pointer">
+                <label className="text-xs font-medium text-slate-700 flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useFluidLookup}
@@ -321,15 +398,16 @@ export function SealCalculatorPanel({
                         cNuOverride: next ? fluidTemps[1]?.cNu ?? 1.0 : undefined,
                       });
                     }}
-                    className="rounded border-slate-300 text-blue-600"
+                    className="rounded border-[#D1D5DB] text-[#1D4ED8]"
                   />
-                  Use Table 3-3 Fluid C_ν Lookup
+                  <span>
+                    Table 3-3 Fluid C<sub>ν</sub>
+                  </span>
                 </label>
-                <span className="font-mono text-xs font-bold text-blue-700">
-                  C_ν = {output.factors.CV.toFixed(4)}
+                <span className="font-mono text-xs font-bold text-[#0F172A]">
+                  {output.factors.CV.toFixed(4)}
                 </span>
               </div>
-
               {useFluidLookup ? (
                 <div className="grid grid-cols-2 gap-2">
                   <select
@@ -338,11 +416,9 @@ export function SealCalculatorPanel({
                       const f = e.target.value;
                       setSelectedFluid(f);
                       const first = SEAL_FLUID_PRESETS[f]?.[1] ?? SEAL_FLUID_PRESETS[f]?.[0];
-                      if (first) {
-                        onChangeInput({ ...input, cNuOverride: first.cNu });
-                      }
+                      if (first) onChangeInput({ ...input, cNuOverride: first.cNu });
                     }}
-                    className="rounded border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                    className="rounded border border-[#D1D5DB] bg-white px-2 py-1 text-xs"
                   >
                     {Object.keys(SEAL_FLUID_PRESETS).map((f) => (
                       <option key={f} value={f}>
@@ -355,78 +431,68 @@ export function SealCalculatorPanel({
                     onChange={(e) =>
                       onChangeInput({ ...input, cNuOverride: Number(e.target.value) })
                     }
-                    className="rounded border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono"
+                    className="rounded border border-[#D1D5DB] bg-white px-2 py-1 text-xs font-mono"
                   >
                     {fluidTemps.map((pt) => (
                       <option key={pt.tempF} value={pt.cNu}>
-                        {pt.tempF}°F → {pt.cNu}
+                        {isSi ? `${Math.round(fToC(pt.tempF))}°C` : `${pt.tempF}°F`} → {pt.cNu}
                       </option>
                     ))}
                   </select>
                 </div>
               ) : (
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Dynamic Viscosity ν (lbf-min/in²)
-                  </label>
-                  <input
-                    type="number"
-                    step="1e-8"
-                    value={input.fluidViscosityLbMinIn2}
-                    onChange={(e) =>
-                      onChangeInput({
-                        ...input,
-                        fluidViscosityLbMinIn2: Number(e.target.value),
-                      })
-                    }
-                    className="w-full font-mono rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs tabular-nums"
-                  />
-                </div>
+                <UnitInput
+                  label="Viscosity ν"
+                  value={
+                    isSi
+                      ? roundClean(viscImpToPaS(input.fluidViscosityLbMinIn2), 4)
+                      : input.fluidViscosityLbMinIn2
+                  }
+                  onChange={(v) =>
+                    onChangeInput({
+                      ...input,
+                      fluidViscosityLbMinIn2: isSi ? viscPaSToImp(v) : v,
+                    })
+                  }
+                  unit={viscUnit}
+                  step={isSi ? 0.005 : 1e-8}
+                />
               )}
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Filter Size C_o (µm)
-              </label>
-              <input
-                type="number"
-                step="1"
-                min="1"
+            <div className="grid grid-cols-2 gap-3">
+              <UnitInput
+                label={
+                  <>
+                    Filter Size C<sub>o</sub>
+                  </>
+                }
                 value={input.filterSizeMicrons}
-                onChange={(e) =>
-                  onChangeInput({ ...input, filterSizeMicrons: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
+                onChange={(v) => onChangeInput({ ...input, filterSizeMicrons: v })}
+                unit="µm"
+                step={1}
+                min={1}
+              />
+              <UnitInput
+                label="Flow Rate FR"
+                value={isSi ? roundClean(gpmToLpm(input.flowRateGpm), 2) : input.flowRateGpm}
+                onChange={(v) => onChangeInput({ ...input, flowRateGpm: isSi ? lpmToGpm(v) : v })}
+                unit={flowUnit}
+                step={isSi ? 2 : 1}
+                min={0}
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Flow Rate FR (GPM)
-              </label>
-              <input
-                type="number"
-                step="1"
-                min="0"
-                value={input.flowRateGpm}
-                onChange={(e) =>
-                  onChangeInput({ ...input, flowRateGpm: Number(e.target.value) })
-                }
-                className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div className="col-span-2">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Upstream Component Particle Factor N₁₀ (Table 3-4)
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Particle Factor N<sub>10</sub> (Table 3-4)
               </label>
               <select
                 value={input.particleFactorN10}
                 onChange={(e) =>
                   onChangeInput({ ...input, particleFactorN10: Number(e.target.value) })
                 }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
+                className="w-full rounded border border-[#D1D5DB] bg-white px-2.5 py-1.5 text-xs font-medium"
               >
                 {SEAL_CONTAMINANT_PRESETS.map((c) => (
                   <option key={c.name} value={c.n10}>
@@ -435,109 +501,110 @@ export function SealCalculatorPanel({
                 ))}
               </select>
             </div>
-
-            {(input.sealCategory === 'dynamic' || input.sealCategory === 'mechanical') && (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Speed V (RPM)
-                  </label>
-                  <input
-                    type="number"
-                    step="100"
-                    value={input.rotationalSpeedRpm}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, rotationalSpeedRpm: Number(e.target.value) })
-                    }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Design PV_DS (psi·fpm)
-                  </label>
-                  <input
-                    type="number"
-                    step="5000"
-                    value={input.designPvPsiFpm}
-                    onChange={(e) =>
-                      onChangeInput({ ...input, designPvPsiFpm: Number(e.target.value) })
-                    }
-                    className="w-full font-mono rounded-lg border border-slate-300 px-3 py-2 text-xs tabular-nums"
-                  />
-                </div>
-              </>
-            )}
-          </div>
-
-          <SaveAndPrintActions onSave={onSaveManual} onPrint={onPrint} />
-        </div>
-
-        <div className="xl:col-span-7 space-y-5">
-          <div className="no-print grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Base Rate λ<sub>SE,B</sub>
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {output.baseFailureRateLambdaB.toFixed(1)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">failures / 10⁶ hr</div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Seal λ<sub>SE</sub>
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-blue-700 tabular-nums">
-                {output.failureRatePerMillionHours < 0.01 &&
-                output.failureRatePerMillionHours > 0
-                  ? output.failureRatePerMillionHours.toExponential(2)
-                  : output.failureRatePerMillionHours.toFixed(3)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">failures / 10⁶ hr</div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Implied MTTF
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-emerald-700 tabular-nums">
-                {Number.isFinite(output.impliedMeanHours)
-                  ? output.impliedMeanHours >= 1_000_000
-                    ? `${(output.impliedMeanHours / 1e6).toFixed(2)}M`
-                    : output.impliedMeanHours.toLocaleString('en-US', {
-                        maximumFractionDigits: 0,
-                      })
-                  : '∞'}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">Operating Hours</div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                Operating PV
-              </div>
-              <div className="mt-1.5 text-xl font-bold font-mono text-slate-900 tabular-nums">
-                {Math.round(output.operatingPvPsiFpm).toLocaleString()}
-              </div>
-              <div className="mt-0.5 text-[11px] text-slate-500 font-mono">lb/in² · ft/min</div>
-            </div>
-          </div>
-
-          <FactorContributionChart
-            title="NSWC-11 Ch. 3 Seal Multiplying Factor Profile"
-            subtitle="Comparison of pressure, leakage, geometry, finish, viscosity, thermal, contamination & PV multipliers"
-            data={factorChartData}
-          />
-
-          <GlassBoxTraceCard
-            title="Glass-Box Seal Calculation Trace (NSWC-11 Ch. 3)"
-            steps={output.traceSteps}
-            copyHeader={`MECH-RELY Lite — NSWC-11 Seal Trace (${input.designation ?? input.sealCategory})`}
-          />
-        </div>
-      </div>
-    </div>
+          </InspectorAccordion>
+        </>
+      }
+      metrics={[
+        {
+          label: (
+            <>
+              Failure Rate λ<sub>SE</sub>
+            </>
+          ),
+          value: `${
+            output.failureRatePerMillionHours < 0.01 && output.failureRatePerMillionHours > 0
+              ? output.failureRatePerMillionHours.toExponential(2)
+              : output.failureRatePerMillionHours.toFixed(3)
+          } /10⁶h`,
+          subtext: (
+            <>
+              λ<sub>SE,B</sub> = {output.baseFailureRateLambdaB}
+            </>
+          ),
+          statusIndicator: 'normal',
+          tooltip: 'Predicted seal failure rate per million operating hours (NSWC-11 Ch. 3).',
+        },
+        {
+          label: 'Implied Mean Life (MTTF)',
+          value: Number.isFinite(output.impliedMeanHours)
+            ? `${
+                output.impliedMeanHours >= 1_000_000
+                  ? `${(output.impliedMeanHours / 1e6).toFixed(2)}M`
+                  : output.impliedMeanHours.toLocaleString('en-US', {
+                      maximumFractionDigits: 0,
+                    })
+              } hrs`
+            : '∞ hrs',
+          subtext: Number.isFinite(output.impliedMeanHours)
+            ? `~${mttfYears >= 100 ? mttfYears.toFixed(0) : mttfYears.toFixed(1)} yrs continuous`
+            : 'Zero predicted failure rate',
+          statusIndicator: 'normal',
+          tooltip: 'Expected continuous seal life hours before allowable leakage is exceeded.',
+        },
+        {
+          label: 'Operating PV Factor',
+          value: isSi
+            ? `${roundClean(pvImpToSi(output.operatingPvPsiFpm), 2)} MPa·m/s`
+            : `${Math.round(output.operatingPvPsiFpm).toLocaleString()} psi·fpm`,
+          subtext: input.pvLimitPsiFpm
+            ? isSi
+              ? `Limit ${roundClean(pvImpToSi(input.pvLimitPsiFpm), 2)} MPa·m/s`
+              : `Limit ${input.pvLimitPsiFpm.toLocaleString()} psi·fpm`
+            : 'Contact pressure × sliding speed',
+          statusIndicator:
+            input.pvLimitPsiFpm && output.operatingPvPsiFpm > input.pvLimitPsiFpm
+              ? 'critical'
+              : 'normal',
+          tooltip: 'Face pressure × sliding speed thermal limit metric for dynamic/mechanical seals.',
+        },
+      ]}
+      engineeringSummary={
+        <>
+          Predicted seal MTTF is{' '}
+          <strong className="text-[#0F172A]">
+            {Number.isFinite(mttfYears)
+              ? `~${mttfYears >= 100 ? mttfYears.toFixed(0) : mttfYears.toFixed(1)} years`
+              : 'infinite'}
+          </strong>
+          ; largest failure multiplier is{' '}
+          <strong className="text-[#0F172A]">
+            {topDriver?.shortLabel ?? 'Baseline'} ({topDriver?.value.toFixed(2) ?? '1.00'}×)
+          </strong>
+          .
+        </>
+      }
+      validation={output.validation}
+      componentTitle={input.designation ?? input.sealCategory}
+      spec3D={{
+        kind: 'seal',
+        telemetry: sealTelemetry,
+        params: {
+          sealCategory: input.sealCategory,
+          sealInnerDiameterIn: input.sealInnerDiameterIn,
+          gasketLengthIn: input.gasketLengthIn,
+          gasketWidthIn: input.gasketWidthIn,
+          pressureDiffPsi: input.pressureDiffPsi,
+          rotationalSpeedRpm: input.rotationalSpeedRpm,
+          operatingTempF: input.operatingTempF,
+          ratedTempF: input.ratedTempF,
+          operatingPvPsiFpm: output.operatingPvPsiFpm,
+          pvLimitPsiFpm: input.pvLimitPsiFpm,
+          failureRatePerMillionHours: output.failureRatePerMillionHours,
+        },
+      }}
+      schematic2DSvg={<SealSchematicSvg category={input.sealCategory} />}
+      curveTabLabel="Factor Breakdown"
+      traceSteps={output.traceSteps}
+      traceCopyHeader={`MECH-RELY — NSWC-11 Seal Trace (${input.designation ?? input.sealCategory})`}
+      assumptions={nswc11SealsModel.assumptions}
+      reference={reference}
+      curveSlot={
+        <FactorContributionChart
+          title="NSWC-11 Ch. 3 Seal Multiplying Factor Profile"
+          subtitle="Comparison of pressure, leakage, geometry, finish, viscosity, thermal, contamination & PV multipliers"
+          data={factorChartData}
+        />
+      }
+    />
   );
 }

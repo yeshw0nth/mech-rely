@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { nswc11FastenersModel, type Nswc11FastenerInput } from './nswc11_fasteners';
 import { nswc11GearsModel, type Nswc11GearInput } from './nswc11_gears';
 import { nswc11SealsModel, type Nswc11SealInput } from './nswc11_seals';
+import { nswc11ShaftsModel, type Nswc11ShaftInput } from './nswc11_shafts';
 import { nswc11SpringsModel, type Nswc11SpringInput } from './nswc11_springs';
 
 const BASE_SPRING: Nswc11SpringInput = {
@@ -167,5 +169,86 @@ describe('NSWC-11 Gears & Splines module', () => {
     expect(out.splineLifeRevolutionsTheta).toBeGreaterThan(0);
     expect(out.primaryUnit).toBe('failures / 10^6 rev');
     expect(out.traceSteps).toHaveLength(5);
+  });
+});
+
+describe('NSWC-11 Ch. 16 Fasteners & Ch. 20 Shafts modules', () => {
+  it('computes ISO 8.8 fastener failure rate (Eq. 16-6) and flags >400 F thermal warning', () => {
+    const baseFastener: Nswc11FastenerInput = {
+      designation: 'M10 ISO 8.8 Benchmark Bolt',
+      gradeId: 'iso-8.8',
+      majorDiameterIn: 10 / 25.4,
+      threadsPerInch: 25.4 / 1.5,
+      effectiveLengthIn: 45 / 25.4,
+      appliedTorqueInLb: 48 / 0.112984829,
+      torqueCoefficientC: 0.20,
+      operatingTempF: 150,
+      ultimateStrengthKpsi: 116,
+      loadType: 'axial',
+      impactCategory: 'medium',
+      vibrationMode: 'normal',
+      threadProcess: 'rolled',
+      useTableStandardSize: true,
+    };
+    const out = nswc11FastenersModel.calculate(baseFastener);
+    expect(out.validation.valid).toBe(true);
+    expect(out.baseFailureRateLambdaB).toBe(0.101);
+    expect(out.factors.CSZ).toBe(1.0);
+    expect(out.factors.CL).toBe(1.09);
+    expect(out.factors.CT).toBe(1.0);
+    expect(out.factors.CI).toBe(1.25);
+    expect(out.factors.CK).toBe(3.0);
+    expect(out.failureRatePerMillionHours).toBeCloseTo(0.4128375, 6);
+    expect(out.traceSteps).toHaveLength(6);
+
+    const hotOut = nswc11FastenersModel.calculate({
+      ...baseFastener,
+      operatingTempF: 450,
+    });
+    expect(hotOut.factors.CT).toBeCloseTo((460 + 450) / 620, 6);
+    expect(
+      hotOut.validation.warnings.some((w) => w.code === 'WARN_FASTENER_THERMAL_PRELOAD')
+    ).toBe(true);
+  });
+
+  it('computes stepped shaft Eq. (20-3) with Table 20-3/20-4/20-6 and hourly conversion', () => {
+    const shaft: Nswc11ShaftInput = {
+      designation: 'Stepped Ground Pump Shaft',
+      materialName: 'Alloy Steel (AISI 4140 / EN24)',
+      surfaceFinish: 'ground',
+      applicationKind: 'pump',
+      tensileStrengthKpsi: 100,
+      modulusElasticityMpsi: 30,
+      designCycles: 1e9,
+      transmittedHp: 10,
+      rpm: 1000,
+      radialLoadLb: 500,
+      allowableDeflectionIn: 0.007,
+      primaryLengthIn: 6.0,
+      smallDiameterIn: 1.0,
+      shoulderLengthIn: 0.0,
+      largeDiameterIn: 1.2,
+      filletRadiusIn: 0.1,
+      operatingTempF: 150,
+      hasGrooves: false,
+      grooveDepthIn: 0.05,
+      grooveRadiusIn: 0.025,
+    };
+    const out = nswc11ShaftsModel.calculate(shaft);
+    expect(out.validation.valid).toBe(true);
+    expect(out.baseFailureRatePerMillionCycles).toBeCloseTo(0.001, 6);
+    expect(out.factors.Cf).toBe(0.89);
+    expect(out.factors.CT).toBe(1.0);
+    expect(out.factors.CSCG).toBe(1.0);
+    expect(out.hourlyFailureRatePerMillionHr).toBeCloseTo(5.936993, 4);
+    expect(out.traceSteps).toHaveLength(6);
+
+    const grooved = nswc11ShaftsModel.calculate({
+      ...shaft,
+      hasGrooves: true,
+      grooveDepthIn: 0.1,
+      grooveRadiusIn: 0.05, // h/D=0.10, h/r=2.0 -> 1.70
+    });
+    expect(grooved.factors.CSCG).toBeCloseTo(1.70, 3);
   });
 });
